@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GLOBAL MIC — Live Open Stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<script type="module">
+// ════════════════════════════════════════════════════════
+//  FIREBASE IMPORTS
+// ════════════════════════════════════════════════════════
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  getDatabase, ref, set, get, push, onValue, onChildAdded, onChildChanged,
+  off, remove, update, onDisconnect, query, limitToLast, orderByChild
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ════════════════════════════════════════════════════════
+//  ⚠️  GANTI dengan config Firebase kamu!
+// ════════════════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyB_GANTI_DENGAN_APIKEY_ASLI_KAMU",
+  authDomain:        "uno13-625b1.firebaseapp.com",
+  databaseURL:       "https://uno13-625b1-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "uno13-625b1",
+  storageBucket:     "uno13-625b1.appspot.com",
+  messagingSenderId: "GANTI_MESSAGING_SENDER_ID",
+  appId:             "GANTI_APP_ID"
+};
+
+const firebaseApp = initializeApp(FIREBASE_CONFIG);
+const db = getDatabase(firebaseApp);
+
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+  ]
+};
+
+// ════════════════════════════════════════════════════════
+//  CONSTANTS
+// ════════════════════════════════════════════════════════
+const MAX_ROOM_MEMBERS  = 30;  // total max per room
+const MAX_MIC_SLOTS     = 10;  // slot on stage (bisa on mic)
+const MAX_AUDIENCE_SLOTS = 20; // sisa audience
+
+const COLORS = ['#ff3c6e','#7c3aed','#06d6a0','#ffd166','#00d4ff','#f77f00','#e63946','#4cc9f0','#a8dadc','#c77dff'];
+const GENRE_EMOJI  = { music:'🎵', comedy:'😂', poetry:'📝', talk:'🎙', freestyle:'🌀' };
+const GENRE_COLOR  = { music:'#ff3c6e', comedy:'#ffd166', poetry:'#a78bfa', talk:'#00d4ff', freestyle:'#06d6a0' };
+const GENRE_BG     = { music:'linear-gradient(135deg,#3a0a1e,#1a0a2e)', comedy:'linear-gradient(135deg,#2a200a,#1a1000)', poetry:'linear-gradient(135deg,#1e0a3a,#0a0a2a)', talk:'linear-gradient(135deg,#0a1e3a,#0a0a1a)', freestyle:'linear-gradient(135deg,#0a2a1e,#0a1a0a)' };
+
+// ════════════════════════════════════════════════════════
+//  APP STATE
+// ════════════════════════════════════════════════════════
+let myUid     = 'uid_' + Math.random().toString(36).slice(2, 10);
+let myProfile = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+
+let currentRoomId   = null;
+let currentRoomData = null;
+let micOn           = false;
+let localStream     = null;
+let handRaised      = false;
+let peers           = {};
+let fbUnsubs        = {};
+let audioCtx        = null;
+let analyser        = null;
+let volumeTimer     = null;
+let chatInitDone    = false;
+let activeTab       = 'pesta';
+let mySlotIndex     = -1; // index slot mic (-1 = belum dapat slot)
+
+// ════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const randColor = () => COLORS[Math.floor(Math.random() * COLORS.length)];
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const timeStr = () => new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function toast(text, type = 'info', icon = 'ℹ️') {
+  const c = $('toastBox');
+  const d = document.createElement('div');
+  d.className = `toast ${type}`;
+  d.innerHTML = `<span>${icon}</span>${esc(text)}`;
+  c.appendChild(d);
+  setTimeout(() => {
+    d.style.cssText += 'opacity:0;transform:translateY(8px);transition:all .3s;';
+    setTimeout(() => d.remove(), 330);
+  }, 3500);
+}
+
+function openModal(id)  { $(id).classList.add('open'); }
+function closeModal(id) { $(id).classList.remove('open'); }
+
+function floatEmoji(emoji) {
+  const el = document.createElement('div');
+  el.style.cssText = `position:fixed;font-size:28px;pointer-events:none;z-index:900;
+    left:${10+Math.random()*80}vw;bottom:120px;animation:floatUp 2s ease forwards;`;
+  el.textContent = emoji;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2100);
+}
+
+function initAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+// ════════════════════════════════════════════════════════
+//  VOLUME METER
+// ════════════════════════════════════════════════════════
+function startVolumeMeter(stream) {
+  initAudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const src = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  src.connect(analyser);
+  const buf = new Uint8Array(analyser.frequencyBinCount);
+  const bars = document.querySelectorAll('.wb');
+  volumeTimer = setInterval(() => {
+    analyser.getByteFrequencyData(buf);
+    const step = Math.floor(buf.length / bars.length);
+    bars.forEach((bar, i) => {
+      const val = buf[i * step] / 255;
+      bar.style.transform = `scaleY(${Math.max(0.08, val)})`;
+      bar.style.opacity = 0.5 + val * 0.5;
+    });
+    const avgVol = buf.reduce((a,b) => a+b, 0) / buf.length;
+    updatePresenceField('speaking', avgVol > 15);
+    // Update visual ring on own slot
+    if (mySlotIndex >= 0) {
+      const slotEl = document.querySelector(`.mic-slot[data-slot="${mySlotIndex}"]`);
+      if (slotEl) slotEl.classList.toggle('speaking', avgVol > 15);
+    }
+  }, 80);
+}
+
+function stopVolumeMeter() {
+  if (volumeTimer) { clearInterval(volumeTimer); volumeTimer = null; }
+  document.querySelectorAll('.wb').forEach(b => {
+    b.style.transform = 'scaleY(0.12)';
+    b.style.opacity = '0.4';
+  });
+}
+
+async function updatePresenceField(field, value) {
+  if (!currentRoomId) return;
+  try { await update(ref(db, `globalmic/rooms/${currentRoomId}/presence/${myUid}`), { [field]: value }); } catch(e) {}
+}
+
+// ════════════════════════════════════════════════════════
+//  PROFILE
+// ════════════════════════════════════════════════════════
+function needProfile() {
+  if (!myProfile) { openModal('profileModal'); return true; }
+  return false;
+}
+
+function openProfileModal() {
+  if (myProfile) {
+    $('pName').value    = myProfile.name;
+    $('pCountry').value = myProfile.country;
+    $('pRole').value    = myProfile.role;
+  }
+  openModal('profileModal');
+}
+
+function saveProfile() {
+  const name = $('pName').value.trim();
+  if (!name) { toast('Masukkan nama kamu', 'error', '⚠️'); return; }
+  myProfile = {
+    uid: myUid, name,
+    country: $('pCountry').value,
+    role: $('pRole').value,
+    color: myProfile?.color || randColor()
+  };
+  localStorage.setItem('gmic_v2_profile', JSON.stringify(myProfile));
+  closeModal('profileModal');
+  updateProfileUI();
+  toast(`Selamat datang, ${name}! 🎉`, 'success', '🌍');
+  if (!currentRoomId) loadRooms();
+}
+
+function updateProfileUI() {
+  if (!myProfile) return;
+  $('profileAvatar').textContent = myProfile.name[0].toUpperCase();
+  $('profileAvatar').style.background = myProfile.color;
+  $('profileName').textContent = myProfile.name;
+}
+
+// ════════════════════════════════════════════════════════
+//  ROOMS — CREATE / LOAD / RENDER
+// ════════════════════════════════════════════════════════
+async function createRoom() {
+  if (needProfile()) return;
+  const name  = $('nRoomName').value.trim();
+  const genre = $('nRoomGenre').value;
+  const lang  = $('nRoomLang').value;
+  const desc  = $('nRoomDesc').value.trim() || 'Come join the stage!';
+  if (!name) { toast('Nama room wajib diisi', 'error', '⚠️'); return; }
+
+  const roomRef = push(ref(db, 'globalmic/rooms'));
+  const roomId  = roomRef.key;
+  await set(roomRef, {
+    id: roomId, name, genre, lang, desc,
+    host: myProfile.name, hostUid: myUid,
+    hostCountry: myProfile.country,
+    createdAt: Date.now(),
+    listeners: 0, speakerCount: 0,
+    maxSpeakers: MAX_MIC_SLOTS,
+    maxMembers: MAX_ROOM_MEMBERS,
+    active: true
+  });
+
+  closeModal('createRoomModal');
+  $('nRoomName').value = '';
+  $('nRoomDesc').value = '';
+  toast(`Room "${name}" dibuat! 🚀`, 'success', '🎤');
+  enterRoom(roomId, name, genre);
+}
+
+function loadRooms() {
+  if (fbUnsubs.rooms) { fbUnsubs.rooms(); delete fbUnsubs.rooms; }
+  const roomsRef = ref(db, 'globalmic/rooms');
+  const unsub = onValue(roomsRef, snap => {
+    const data = snap.val() || {};
+    const rooms = Object.values(data).filter(r => r.active !== false);
+    renderLobbyList(rooms);
+    $('statRooms').textContent       = rooms.length;
+    $('statPerformers').textContent  = rooms.reduce((a,r) => a+(r.speakerCount||0), 0);
+    const countries = new Set(rooms.map(r => r.hostCountry).filter(Boolean));
+    $('statCountries').textContent   = countries.size || '-';
+    $('pestaCount').textContent = rooms.length.toLocaleString();
+  });
+  fbUnsubs.rooms = unsub;
+}
+
+function renderLobbyList(rooms) {
+  const grid = $('lobbyGrid');
+  if (!rooms.length) {
+    grid.innerHTML = `<div class="empty-lobby">
+      <div style="font-size:48px;margin-bottom:12px">🎤</div>
+      <div>Belum ada room aktif.<br>Jadilah yang pertama go live!</div>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = '';
+  [...rooms].sort((a,b) => (b.listeners||0)-(a.listeners||0)).forEach(r => {
+    const div = document.createElement('div');
+    div.className = `room-card`;
+    div.dataset.genre = r.genre;
+    const ago = Math.round((Date.now() - (r.createdAt||Date.now())) / 60000);
+    const agoStr = ago < 1 ? 'baru saja' : ago < 60 ? `${ago}m` : `${Math.floor(ago/60)}j`;
+    const genreColor = GENRE_COLOR[r.genre] || '#aaa';
+    const genreEmoji = GENRE_EMOJI[r.genre] || '🎤';
+    const totalMembers = r.listeners || 0;
+    const isFull = totalMembers >= MAX_ROOM_MEMBERS;
+
+    const fakeAvatars = Array.from({length: Math.min(4, totalMembers+1)}, (_,i) => 
+      `<div class="mini-av" style="background:${COLORS[(i*3)%COLORS.length]}">${String.fromCharCode(65+i)}</div>`
+    ).join('');
+
+    div.innerHTML = `
+      <div class="rc-cover" style="background:${GENRE_BG[r.genre]||'linear-gradient(135deg,#1a1a2e,#0d0d1a)'}">
+        <span class="rc-genre-emoji">${genreEmoji}</span>
+        <span class="rc-live-badge">● LIVE</span>
+        ${isFull ? '<span class="rc-full-badge">PENUH</span>' : ''}
+      </div>
+      <div class="rc-body">
+        <div class="rc-name-row">
+          <div class="rc-room-name">${esc(r.name)}</div>
+          <span class="rc-genre-tag" style="color:${genreColor}">${r.genre}</span>
+        </div>
+        <div class="rc-host-row">by ${esc(r.host||'Unknown')} ${r.hostCountry?.split(' ')[0]||''} · ${agoStr} lalu</div>
+        <div class="rc-desc">${esc(r.desc||'')}</div>
+        <div class="rc-footer">
+          <div class="rc-avatars">${fakeAvatars}</div>
+          <div class="rc-stats">
+            <span>👥 ${totalMembers}/${MAX_ROOM_MEMBERS}</span>
+            <span style="color:#06d6a0">🎤 ${r.speakerCount||0}/${MAX_MIC_SLOTS}</span>
+          </div>
+          <span class="rc-lang-tag">${r.lang||''}</span>
+        </div>
+      </div>
+    `;
+    div.onclick = () => {
+      if (isFull) { toast('Room penuh! Max 30 orang.', 'error', '🚫'); return; }
+      enterRoom(r.id, r.name, r.genre);
+    };
+    grid.appendChild(div);
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  ENTER / LEAVE ROOM
+// ════════════════════════════════════════════════════════
+async function enterRoom(roomId, roomName, genre) {
+  if (needProfile()) return;
+  if (currentRoomId === roomId) return;
+  if (currentRoomId) await leaveRoom(true);
+
+  // Cek apakah room sudah penuh
+  const snapCheck = await get(ref(db, `globalmic/rooms/${roomId}/presence`));
+  const presCount = snapCheck.exists() ? Object.keys(snapCheck.val()).length : 0;
+  if (presCount >= MAX_ROOM_MEMBERS) {
+    toast('Room penuh! Maks 30 orang.', 'error', '🚫');
+    return;
+  }
+
+  currentRoomId = roomId;
+
+  const snap = await get(ref(db, `globalmic/rooms/${roomId}`));
+  currentRoomData = snap.val() || { name: roomName, genre, listeners: 0 };
+
+  $('lobbyView').style.display  = 'none';
+  $('roomView').style.display   = 'flex';
+  $('bottomNav').style.display  = 'none';
+
+  $('rvName').textContent = currentRoomData.name || roomName;
+  $('rvGenreEmoji').textContent = GENRE_EMOJI[genre] || '🎤';
+  $('rvGenreName').textContent = genre;
+  $('rvRoomBg').style.background = GENRE_BG[genre] || GENRE_BG.music;
+
+  const isHost = currentRoomData.hostUid === myUid;
+  $('hostControls').style.display = isHost ? 'flex' : 'none';
+
+  $('chatMessages').innerHTML = '';
+  chatInitDone = false;
+  mySlotIndex = -1;
+
+  const presRef = ref(db, `globalmic/rooms/${roomId}/presence/${myUid}`);
+  await set(presRef, {
+    uid: myUid, name: myProfile.name, country: myProfile.country,
+    color: myProfile.color, role: myProfile.role,
+    onStage: false, handRaised: false, speaking: false,
+    slotIndex: -1,
+    joinedAt: Date.now()
+  });
+  onDisconnect(presRef).remove();
+
+  await update(ref(db, `globalmic/rooms/${roomId}`), {
+    listeners: (currentRoomData.listeners || 0) + 1
+  });
+
+  renderMicSlots({});  // init empty slots
+  listenPresence(roomId);
+  listenChat(roomId);
+  listenSignals(roomId);
+  listenPresenceKick(roomId);
+
+  toast(`Bergabung ke "${currentRoomData.name || roomName}"`, 'success', '✅');
+  pushSysMsg(`👋 ${myProfile.name} bergabung dari ${myProfile.country}`);
+}
+
+async function leaveRoom(silent = false) {
+  if (!currentRoomId) return;
+  const rid = currentRoomId;
+  currentRoomId = null;
+  currentRoomData = null;
+  mySlotIndex = -1;
+
+  if (micOn) await stopMic(true);
+  Object.values(peers).forEach(p => { try { p.pc.close(); } catch(e){} });
+  peers = {};
+  document.querySelectorAll('audio[data-peer]').forEach(a => a.remove());
+
+  Object.keys(fbUnsubs).forEach(k => {
+    if (k !== 'rooms' && k !== 'connections') {
+      try { fbUnsubs[k](); } catch(e) {}
+      delete fbUnsubs[k];
+    }
+  });
+
+  try {
+    await remove(ref(db, `globalmic/rooms/${rid}/presence/${myUid}`));
+    await remove(ref(db, `globalmic/rooms/${rid}/signals/${myUid}`));
+  } catch(e) {}
+
+  try {
+    const snapL = await get(ref(db, `globalmic/rooms/${rid}/listeners`));
+    await update(ref(db, `globalmic/rooms/${rid}`), {
+      listeners: Math.max(0, (snapL.val()||1) - 1)
+    });
+  } catch(e) {}
+
+  $('roomView').style.display  = 'none';
+  $('lobbyView').style.display = 'flex';
+  $('bottomNav').style.display = 'flex';
+  $('chatMessages').innerHTML  = '';
+  renderMicSlots({});
+  $('audienceList').innerHTML  = '';
+  $('audienceCount').textContent = '0';
+  $('roomMemberCount').textContent = '0/30';
+  handRaised = false;
+  $('raiseHandBtn').classList.remove('raised');
+  $('raiseHandBtn').innerHTML = '✋ Minta Slot Mic';
+
+  if (!silent) toast('Keluar dari room', 'info', '👋');
+}
+
+// ════════════════════════════════════════════════════════
+//  MIC SLOTS RENDER — 10 kotak slot di atas
+// ════════════════════════════════════════════════════════
+function renderMicSlots(presData) {
+  const grid = $('micSlotsGrid');
+  grid.innerHTML = '';
+
+  // Buat map slot yang terisi
+  const slotMap = {}; // slotIndex -> user
+  Object.values(presData).forEach(u => {
+    if (u.onStage && u.slotIndex >= 0 && u.slotIndex < MAX_MIC_SLOTS) {
+      slotMap[u.slotIndex] = u;
+    }
+  });
+
+  for (let i = 0; i < MAX_MIC_SLOTS; i++) {
+    const u = slotMap[i];
+    const isMe = u?.uid === myUid;
+    const isMySlot = mySlotIndex === i;
+    const div = document.createElement('div');
+    div.className = `mic-slot${u ? ' occupied' : ' empty'}${isMe ? ' me' : ''}${u?.speaking ? ' speaking' : ''}`;
+    div.dataset.slot = i;
+
+    if (u) {
+      div.innerHTML = `
+        <div class="slot-av" style="background:${u.color||'#555'}">
+          ${(u.name||'?')[0].toUpperCase()}
+          ${u.speaking ? '<div class="slot-ring"></div>' : ''}
+        </div>
+        <div class="slot-name">${esc(u.name.split(' ')[0])}${isMe?'<br><span class="slot-me">kamu</span>':''}</div>
+        <div class="slot-flag">${u.country?.split(' ')[0]||''}</div>
+        ${micOn && isMe ? '<div class="slot-live-dot"></div>' : ''}
+        ${currentRoomData?.hostUid === myUid && !isMe ? `<button class="slot-kick" onclick="kickUser('${u.uid}','${esc(u.name)}')">✕</button>` : ''}
+      `;
+    } else {
+      div.innerHTML = `
+        <div class="slot-av empty-av">
+          <span class="slot-mic-icon">🎤</span>
+        </div>
+        <div class="slot-name" style="color:var(--muted2)">${i+1}</div>
+      `;
+      // Klik slot kosong = request naik stage
+      div.onclick = () => requestSlot(i);
+    }
+    grid.appendChild(div);
+  }
+
+  // Update info slot
+  const occupied = Object.keys(slotMap).length;
+  $('slotInfo').textContent = `${occupied}/${MAX_MIC_SLOTS} on mic`;
+}
+
+// ════════════════════════════════════════════════════════
+//  PRESENCE
+// ════════════════════════════════════════════════════════
+function listenPresence(roomId) {
+  const presRef = ref(db, `globalmic/rooms/${roomId}/presence`);
+  const unsub = onValue(presRef, snap => {
+    renderPresence(snap.val() || {});
+  });
+  fbUnsubs.presence = () => off(presRef, 'value', unsub);
+}
+
+function listenPresenceKick(roomId) {
+  const myPresRef = ref(db, `globalmic/rooms/${roomId}/presence/${myUid}`);
+  const unsub = onValue(myPresRef, snap => {
+    if (currentRoomId === roomId && !snap.exists()) {
+      toast('Kamu dikeluarkan dari room ini', 'error', '🚫');
+      leaveRoom(true);
+    }
+  });
+  fbUnsubs.kick = () => off(myPresRef, 'value', unsub);
+}
+
+function renderPresence(data) {
+  const allUsers = Object.values(data);
+  const totalCount = allUsers.length;
+
+  // Update counts
+  $('audienceCount').textContent = totalCount;
+  $('roomMemberCount').textContent = `${totalCount}/${MAX_ROOM_MEMBERS}`;
+
+  // Render mic slots
+  renderMicSlots(data);
+
+  // Audience list (yang TIDAK onStage)
+  const audList = $('audienceList');
+  audList.innerHTML = '';
+  let audCount = 0;
+
+  allUsers.sort((a,b) => {
+    if (a.onStage && !b.onStage) return -1;
+    if (!a.onStage && b.onStage) return 1;
+    return (a.joinedAt||0)-(b.joinedAt||0);
+  }).forEach(u => {
+    if (u.onStage) return; // sudah tampil di slot atas
+    audCount++;
+    const isMe = u.uid === myUid;
+    const d = document.createElement('div');
+    d.className = `aud-card${isMe?' me':''}`;
+    d.innerHTML = `
+      <div class="aud-av" style="background:${u.color||'#555'}">
+        ${(u.name||'?')[0].toUpperCase()}
+        ${u.speaking ? '<span class="spk-ring"></span>' : ''}
+      </div>
+      <div class="aud-info">
+        <div class="aud-name">${esc(u.name)}${isMe?' <span class="me-tag">kamu</span>':''}</div>
+        <div class="aud-ctry">${u.country||''}</div>
+      </div>
+      <div class="aud-icons">
+        ${u.handRaised ? '<span title="Mau tampil">✋</span>' : ''}
+        ${currentRoomData?.hostUid === myUid && !isMe ? `
+          <button class="invite-btn" onclick="inviteToStage('${u.uid}','${esc(u.name)}')">+🎤</button>
+          <button class="kick-btn" onclick="kickUser('${u.uid}','${esc(u.name)}')">✕</button>
+        ` : ''}
+      </div>
+    `;
+    audList.appendChild(d);
+  });
+
+  $('audSheetCount').textContent = audCount;
+
+  const stageCount = allUsers.filter(u => u.onStage).length;
+  if (currentRoomData?.hostUid === myUid) {
+    update(ref(db, `globalmic/rooms/${currentRoomId}`), { speakerCount: stageCount }).catch(()=>{});
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  REQUEST SLOT MIC
+// ════════════════════════════════════════════════════════
+async function requestSlot(slotIndex) {
+  if (!currentRoomId) return;
+  if (micOn) { toast('Matikan mic dulu sebelum pindah slot', 'error', '⚠️'); return; }
+  if (mySlotIndex >= 0) { toast('Kamu sudah punya slot mic!', 'error', '⚠️'); return; }
+
+  // Cek apakah slot masih kosong
+  const snap = await get(ref(db, `globalmic/rooms/${currentRoomId}/presence`));
+  const presData = snap.val() || {};
+  const slotOccupied = Object.values(presData).some(u => u.onStage && u.slotIndex === slotIndex);
+  if (slotOccupied) { toast('Slot sudah terisi!', 'error', '🚫'); return; }
+
+  mySlotIndex = slotIndex;
+  await update(ref(db, `globalmic/rooms/${currentRoomId}/presence/${myUid}`), {
+    onStage: true,
+    slotIndex: slotIndex
+  });
+  toast(`Kamu di slot #${slotIndex+1}! Tap mic untuk LIVE 🎤`, 'success', '✅');
+  pushSysMsg(`${myProfile.name} naik ke slot #${slotIndex+1}`);
+
+  // Update mic button state
+  $('micBtn').style.display = 'flex';
+  $('micLabel').textContent = 'TAP TO SPEAK';
+}
+
+async function leaveSlot() {
+  if (!currentRoomId || mySlotIndex < 0) return;
+  if (micOn) await stopMic(true);
+  mySlotIndex = -1;
+  await update(ref(db, `globalmic/rooms/${currentRoomId}/presence/${myUid}`), {
+    onStage: false,
+    slotIndex: -1,
+    speaking: false
+  });
+  toast('Turun dari slot mic', 'info', '📤');
+}
+
+// ════════════════════════════════════════════════════════
+//  HOST CONTROLS
+// ════════════════════════════════════════════════════════
+async function kickUser(uid, name) {
+  if (!confirm(`Keluarkan ${name} dari room ini?`)) return;
+  await remove(ref(db, `globalmic/rooms/${currentRoomId}/presence/${uid}`));
+  toast(`${name} dikeluarkan`, 'info', '🚫');
+  pushSysMsg(`${name} dikeluarkan oleh host`);
+}
+
+async function closeRoom() {
+  if (!currentRoomId) return;
+  if (!confirm('Tutup room ini? Semua orang akan diputuskan.')) return;
+  await update(ref(db, `globalmic/rooms/${currentRoomId}`), { active: false });
+  pushSysMsg('Host menutup room ini.');
+  await sleep(800);
+  await leaveRoom(true);
+  toast('Room ditutup', 'info', '🔒');
+}
+
+async function inviteToStage(uid, name) {
+  await update(ref(db, `globalmic/rooms/${currentRoomId}/presence/${uid}`), { invitedToStage: true });
+  pushSysMsg(`Host mengundang ${name} ke stage! 🎤`);
+  toast(`${name} diundang ke stage`, 'success', '🎤');
+}
+
+// ════════════════════════════════════════════════════════
+//  CHAT
+// ════════════════════════════════════════════════════════
+function listenChat(roomId) {
+  const chatRef = query(
+    ref(db, `globalmic/rooms/${roomId}/messages`),
+    orderByChild('ts'), limitToLast(120)
+  );
+  get(chatRef).then(snap => {
+    const msgs = snap.val() || {};
+    Object.values(msgs).sort((a,b) => a.ts - b.ts).forEach(m => renderMsg(m));
+    chatInitDone = true;
+  });
+  const unsub = onChildAdded(chatRef, snap => {
+    if (!chatInitDone) return;
+    renderMsg(snap.val());
+  });
+  fbUnsubs.chat = () => off(chatRef, 'child_added', unsub);
+}
+
+function renderMsg(m) {
+  if (!m) return;
+  const box = $('chatMessages');
+  if (m.system) {
+    const d = document.createElement('div');
+    d.className = 'sys-msg';
+    d.textContent = `— ${m.text} —`;
+    box.appendChild(d);
+  } else {
+    const d = document.createElement('div');
+    d.className = 'msg-row';
+    const isMe = m.uid === myUid;
+    d.innerHTML = `
+      <div class="msg-av" style="background:${m.color||'#555'}">${(m.name||'?')[0].toUpperCase()}</div>
+      <div class="msg-body">
+        <div class="msg-head">
+          <span class="msg-name" style="color:${m.color||'#aaa'}">${esc(m.name)}${isMe?' (kamu)':''}</span>
+          <span class="msg-flag">${m.country?.split(' ')[0]||''}</span>
+          <span class="msg-time">${m.timeStr||''}</span>
+        </div>
+        <div class="msg-text">${esc(m.text)}</div>
+      </div>
+    `;
+    box.appendChild(d);
+  }
+  box.scrollTop = box.scrollHeight;
+  $('chatCount').textContent = box.children.length + ' pesan';
+}
+
+async function sendMsg() {
+  if (!currentRoomId) { toast('Masuk ke room dulu', 'error', '⚠️'); return; }
+  const inp  = $('chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  inp.style.height = 'auto';
+  await push(ref(db, `globalmic/rooms/${currentRoomId}/messages`), {
+    uid: myUid, name: myProfile.name,
+    country: myProfile.country, color: myProfile.color,
+    text, timeStr: timeStr(), ts: Date.now()
+  });
+}
+
+async function pushSysMsg(text) {
+  if (!currentRoomId) return;
+  try {
+    await push(ref(db, `globalmic/rooms/${currentRoomId}/messages`), {
+      system: true, text, ts: Date.now()
+    });
+  } catch(e) {}
+}
+
+async function sendReaction(emoji) {
+  if (!currentRoomId) { toast('Masuk ke room dulu','error','⚠️'); return; }
+  floatEmoji(emoji);
+  await push(ref(db, `globalmic/rooms/${currentRoomId}/messages`), {
+    uid: myUid, name: myProfile.name,
+    country: myProfile.country, color: myProfile.color,
+    text: emoji, timeStr: timeStr(), ts: Date.now()
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  MICROPHONE
+// ════════════════════════════════════════════════════════
+async function toggleMic() {
+  if (!currentRoomId) { toast('Masuk ke room dulu', 'error', '⚠️'); return; }
+  if (mySlotIndex < 0) { toast('Ambil slot mic dulu! Tap slot kosong di atas 🎤', 'error', '⚠️'); return; }
+  if (!micOn) await startMic();
+  else await stopMic();
+}
+
+async function startMic() {
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    micOn = true;
+
+    $('micBtn').classList.add('on-air');
+    $('micBtn').innerHTML = '<span class="mic-live-dot"></span>LIVE';
+    $('micLabel').textContent = 'ON AIR';
+    $('waveform').classList.add('active');
+
+    startVolumeMeter(localStream);
+    await updatePresenceField('speaking', false);
+
+    const presSnap = await get(ref(db, `globalmic/rooms/${currentRoomId}/presence`));
+    const presData = presSnap.val() || {};
+    const uids = Object.keys(presData).filter(uid => uid !== myUid);
+    for (const uid of uids) await createOffer(uid);
+
+    toast('Kamu LIVE! 🔴', 'success', '🎤');
+  } catch(e) {
+    toast('Mic error: ' + (e.message || e), 'error', '🚫');
+    micOn = false;
+  }
+}
+
+async function stopMic(silent = false) {
+  micOn = false;
+  stopVolumeMeter();
+  if (localStream) {
+    localStream.getTracks().forEach(t => t.stop());
+    localStream = null;
+  }
+  Object.entries(peers).forEach(([uid, p]) => {
+    try { p.pc.close(); } catch(e) {}
+    const audioEl = document.getElementById(`audio_${uid}`);
+    if (audioEl) audioEl.remove();
+  });
+  peers = {};
+  if (currentRoomId) {
+    try { await remove(ref(db, `globalmic/rooms/${currentRoomId}/signals/${myUid}`)); } catch(e) {}
+    await updatePresenceField('speaking', false);
+  }
+  $('micBtn').classList.remove('on-air');
+  $('micBtn').innerHTML = '🎤';
+  $('micLabel').textContent = 'TAP TO SPEAK';
+  $('waveform').classList.remove('active');
+  if (!silent) toast('Mic off', 'info', '🔇');
+}
+
+// ════════════════════════════════════════════════════════
+//  WebRTC
+// ════════════════════════════════════════════════════════
+function makePeer(remoteUid) {
+  const pc = new RTCPeerConnection(RTC_CONFIG);
+  peers[remoteUid] = { pc };
+  pc.onicecandidate = async e => {
+    if (!e.candidate || !currentRoomId) return;
+    try {
+      await push(ref(db, `globalmic/rooms/${currentRoomId}/signals/${myUid}/ice/${remoteUid}`), {
+        candidate: e.candidate.candidate,
+        sdpMid: e.candidate.sdpMid,
+        sdpMLineIndex: e.candidate.sdpMLineIndex,
+        from: myUid, ts: Date.now()
+      });
+    } catch(err) {}
+  };
+  pc.ontrack = e => {
+    let audio = document.getElementById(`audio_${remoteUid}`);
+    if (!audio) {
+      audio = document.createElement('audio');
+      audio.id = `audio_${remoteUid}`;
+      audio.dataset.peer = remoteUid;
+      audio.autoplay = true;
+      audio.style.display = 'none';
+      document.body.appendChild(audio);
+    }
+    audio.srcObject = e.streams[0];
+  };
+  pc.onconnectionstatechange = () => {
+    if (['disconnected','failed','closed'].includes(pc.connectionState)) {
+      try { pc.close(); } catch(e) {}
+      delete peers[remoteUid];
+      const audioEl = document.getElementById(`audio_${remoteUid}`);
+      if (audioEl) audioEl.remove();
+    }
+  };
+  return pc;
+}
+
+async function createOffer(targetUid) {
+  const pc = makePeer(targetUid);
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await set(ref(db, `globalmic/rooms/${currentRoomId}/signals/${myUid}/offer/${targetUid}`), {
+    type: 'offer', sdp: offer.sdp, from: myUid, to: targetUid, ts: Date.now()
+  });
+}
+
+async function handleOffer(fromUid, offerData) {
+  if (!currentRoomId) return;
+  const pc = makePeer(fromUid);
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  await pc.setRemoteDescription({ type: 'offer', sdp: offerData.sdp });
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  await set(ref(db, `globalmic/rooms/${currentRoomId}/signals/${myUid}/answer/${fromUid}`), {
+    type: 'answer', sdp: answer.sdp, from: myUid, to: fromUid, ts: Date.now()
+  });
+}
+
+async function handleAnswer(fromUid, answerData) {
+  const p = peers[fromUid];
+  if (!p?.pc) return;
+  if (p.pc.signalingState !== 'have-local-offer') return;
+  await p.pc.setRemoteDescription({ type: 'answer', sdp: answerData.sdp });
+}
+
+async function handleIce(fromUid, candidateData) {
+  const p = peers[fromUid];
+  if (!p?.pc) return;
+  try {
+    await p.pc.addIceCandidate(new RTCIceCandidate({
+      candidate: candidateData.candidate,
+      sdpMid: candidateData.sdpMid,
+      sdpMLineIndex: candidateData.sdpMLineIndex
+    }));
+  } catch(e) {}
+}
+
+function listenSignals(roomId) {
+  const sigRoot = ref(db, `globalmic/rooms/${roomId}/signals`);
+  const unsub = onValue(sigRoot, snap => {
+    if (!snap.exists()) return;
+    snap.forEach(fromSnap => {
+      const fromUid = fromSnap.key;
+      if (fromUid === myUid) return;
+      const data = fromSnap.val();
+      const offer = data?.offer?.[myUid];
+      if (offer?.type === 'offer' && !peers[fromUid]?.pc?.remoteDescription) {
+        handleOffer(fromUid, offer).catch(()=>{});
+      }
+      const answer = data?.answer?.[myUid];
+      if (answer?.type === 'answer') handleAnswer(fromUid, answer).catch(()=>{});
+      const iceMap = data?.ice?.[myUid];
+      if (iceMap) Object.values(iceMap).forEach(c => handleIce(fromUid, c).catch(()=>{}));
+    });
+  });
+  fbUnsubs.signals = () => off(sigRoot, 'value', unsub);
+}
+
+// ════════════════════════════════════════════════════════
+//  RAISE HAND
+// ════════════════════════════════════════════════════════
+async function toggleHand() {
+  if (!currentRoomId) return;
+  if (mySlotIndex >= 0) { toast('Kamu sudah di slot mic!', 'info', '🎤'); return; }
+  handRaised = !handRaised;
+  const btn = $('raiseHandBtn');
+  btn.classList.toggle('raised', handRaised);
+  btn.innerHTML = handRaised ? '✋ Tangan Terangkat' : '✋ Minta Slot Mic';
+  await updatePresenceField('handRaised', handRaised);
+  if (handRaised) {
+    await pushSysMsg(`✋ ${myProfile.name} minta slot mic!`);
+    toast('Permintaan terkirim! Host akan mengundangmu.', 'info', '✋');
+  }
+}
+
+// ════════════════════════════════════════════════════════
+//  ONLINE COUNTER
+// ════════════════════════════════════════════════════════
+function setupOnlineCounter() {
+  const connRef = ref(db, '.info/connected');
+  onValue(connRef, snap => {
+    if (snap.val() !== true) return;
+    const myConn = push(ref(db, 'globalmic/connections'));
+    set(myConn, { uid: myUid, ts: Date.now() });
+    onDisconnect(myConn).remove();
+  });
+  onValue(ref(db, 'globalmic/connections'), snap => {
+    const cnt = snap.val() ? Object.keys(snap.val()).length : 0;
+    $('globalOnline').textContent = cnt.toLocaleString();
+  });
+}
+
+// ════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  if (!myProfile) setTimeout(() => openModal('profileModal'), 600);
+  else updateProfileUI();
+
+  setupOnlineCounter();
+  loadRooms();
+
+  $('micBtn').onclick        = toggleMic;
+  $('leaveRoomBtn').onclick  = () => leaveRoom();
+  $('leaveSlotBtn').onclick  = leaveSlot;
+  $('raiseHandBtn').onclick  = toggleHand;
+  $('sendBtn').onclick       = sendMsg;
+  $('closeRoomBtn').onclick  = closeRoom;
+  $('fabBtn').onclick        = () => { if (needProfile()) return; openModal('createRoomModal'); };
+  $('confirmCreateRoom').onclick = createRoom;
+  $('cancelCreateRoom').onclick  = () => closeModal('createRoomModal');
+  $('profileAvatar').onclick = openProfileModal;
+  $('saveProfileBtn').onclick = saveProfile;
+  $('cancelProfile').onclick  = () => closeModal('profileModal');
+
+  $('chatInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); }
+  });
+  $('chatInput').addEventListener('input', function() {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+  });
+
+  document.querySelectorAll('.react-btn').forEach(btn => {
+    btn.onclick = () => sendReaction(btn.dataset.emoji);
+  });
+
+  document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+  });
+
+  $('tabPesta').onclick = () => switchTab('pesta');
+  $('tabPengguna').onclick = () => switchTab('pengguna');
+
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    };
+  });
+
+  window.enterRoom     = enterRoom;
+  window.sendReaction  = sendReaction;
+  window.kickUser      = kickUser;
+  window.inviteToStage = inviteToStage;
+});
+
+function switchTab(tab) {
+  activeTab = tab;
+  $('tabPesta').classList.toggle('active', tab === 'pesta');
+  $('tabPengguna').classList.toggle('active', tab === 'pengguna');
+}
+
+window.addEventListener('beforeunload', () => {
+  if (currentRoomId) {
+    remove(ref(db, `globalmic/rooms/${currentRoomId}/presence/${myUid}`)).catch(()=>{});
+    remove(ref(db, `globalmic/rooms/${currentRoomId}/signals/${myUid}`)).catch(()=>{});
+  }
+});
+</script>
+
+<style>
+/* ══════════════════════════════════
+   TOKENS
+═══════════════════════════════════ */
+:root {
+  --bg:       #0a0a12;
+  --card:     #12121e;
+  --card2:    #1a1a28;
+  --border:   #1e1e30;
+  --accent:   #7c4dff;
+  --pink:     #ff3c8e;
+  --cyan:     #00d4ff;
+  --gold:     #ffc547;
+  --green:    #06d6a0;
+  --text:     #e8e8f4;
+  --muted:    #5a5a82;
+  --muted2:   #3a3a5c;
+  --ff:       'Nunito', sans-serif;
+  --ffd:      'Space Grotesk', sans-serif;
+  --r:        14px;
+  --r-sm:     10px;
+  --nav-h:    68px;
+  --hdr-h:    56px;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { height:100%; overflow:hidden; background:var(--bg); }
+body { font-family:var(--ff); color:var(--text); display:flex; flex-direction:column; max-width:480px; margin:0 auto; position:relative; }
+
+/* ══ HEADER ══ */
+.app-header {
+  height: var(--hdr-h);
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 0 16px;
+  background: rgba(10,10,18,0.95);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top:0; z-index:100;
+  flex-shrink: 0;
+}
+.header-logo {
+  font-family: var(--ffd); font-size:18px; font-weight:700; letter-spacing:-.3px;
+  display:flex; align-items:center; gap:8px;
+}
+.header-logo .logo-dot {
+  width:8px; height:8px; border-radius:50%; background:var(--pink);
+  animation: blink 1s infinite; box-shadow: 0 0 8px var(--pink);
+}
+.logo-g { color:var(--accent); }
+.header-right { display:flex; align-items:center; gap:10px; }
+.profile-av-btn {
+  width:36px; height:36px; border-radius:50%; border:2px solid var(--accent);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:800; font-size:15px; cursor:pointer; transition: border-color .2s;
+}
+.online-chip {
+  display:flex; align-items:center; gap:5px;
+  background: rgba(124,77,255,.1); border:1px solid rgba(124,77,255,.2);
+  padding:5px 10px; border-radius:20px; font-size:11px; font-weight:700; color: var(--accent);
+}
+
+/* ══ LOBBY ══ */
+#lobbyView { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+.feature-cards {
+  display:grid; grid-template-columns:1fr 1fr; gap:10px;
+  padding:14px 14px 0; flex-shrink:0;
+}
+.fc {
+  border-radius:var(--r); padding:16px 14px;
+  cursor:pointer; position:relative; overflow:hidden;
+  min-height:90px; display:flex; flex-direction:column; justify-content:space-between;
+  transition: transform .15s;
+}
+.fc:active { transform:scale(.97); }
+.fc-title { font-family:var(--ffd); font-size:14px; font-weight:700; }
+.fc-sub   { font-size:11px; opacity:.75; margin-top:2px; }
+.fc-icon  { position:absolute; right:10px; bottom:10px; font-size:30px; }
+.fc-stat  { display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; margin-top:8px; }
+.fc-stat .dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
+.fc-vibe  { background:linear-gradient(135deg,#4a2c9e,#6b3aed); color:#fff; }
+.fc-suara { background:linear-gradient(135deg,#0a7adb,#00b4d8); color:#fff; }
+.fc-pesta {
+  grid-column: 1 / -1; background:linear-gradient(135deg,#c2185b,#ff3c8e);
+  color:#fff; min-height:72px; flex-direction:row; align-items:center; gap:14px;
+}
+.fc-pesta .fc-icon { position:static; font-size:28px; }
+.fc-pesta-info { flex:1; }
+
+.tab-bar {
+  display:flex; border-bottom:1px solid var(--border);
+  padding:0 14px; margin-top:14px; flex-shrink:0;
+}
+.tab-btn {
+  flex:1; text-align:center; padding:10px 0; font-size:14px; font-weight:700;
+  color:var(--muted); border-bottom:2px solid transparent;
+  cursor:pointer; transition:all .2s; display:flex; flex-direction:column; align-items:center; gap:2px;
+}
+.tab-btn.active { color:var(--text); border-color:var(--accent); }
+.tab-live-count {
+  font-size:12px; font-weight:800; color:var(--green);
+  background:rgba(6,214,160,.1); border-radius:20px; padding:1px 7px;
+}
+
+.lobby-scroll { flex:1; overflow-y:auto; padding:10px 14px; padding-bottom:calc(var(--nav-h) + 10px); }
+.lobby-scroll::-webkit-scrollbar { display:none; }
+
+.room-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:var(--r); margin-bottom:10px; cursor:pointer;
+  overflow:hidden; transition:all .18s;
+}
+.room-card:hover { border-color:var(--muted2); background:var(--card2); }
+.room-card:active { transform:scale(.99); }
+.rc-cover {
+  height:56px; position:relative; display:flex; align-items:center; padding:0 16px; overflow:hidden;
+}
+.rc-cover::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(to right, rgba(0,0,0,.3), transparent);
+}
+.rc-genre-emoji { font-size:28px; position:relative; z-index:1; }
+.rc-live-badge {
+  position:absolute; right:12px; top:50%; transform:translateY(-50%);
+  font-size:9px; font-weight:800; color:#06d6a0; letter-spacing:1.5px;
+  background:rgba(6,214,160,.12); border:1px solid rgba(6,214,160,.3);
+  padding:3px 8px; border-radius:20px; z-index:1; animation: blink 1.4s infinite;
+}
+.rc-full-badge {
+  position:absolute; right:80px; top:50%; transform:translateY(-50%);
+  font-size:9px; font-weight:800; color:var(--pink); letter-spacing:1.5px;
+  background:rgba(255,60,142,.12); border:1px solid rgba(255,60,142,.3);
+  padding:3px 8px; border-radius:20px; z-index:1;
+}
+.rc-body { padding:10px 14px 12px; }
+.rc-name-row { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:3px; }
+.rc-room-name { font-family:var(--ffd); font-size:14px; font-weight:700; line-height:1.3; flex:1; }
+.rc-genre-tag { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.8px; flex-shrink:0; margin-top:2px; }
+.rc-host-row { font-size:11px; color:var(--muted); margin-bottom:4px; }
+.rc-desc { font-size:12px; color:var(--muted); margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rc-footer { display:flex; align-items:center; gap:8px; }
+.rc-avatars { display:flex; }
+.mini-av {
+  width:20px; height:20px; border-radius:50%; font-size:9px; font-weight:800;
+  display:flex; align-items:center; justify-content:center; color:#fff;
+  border:1.5px solid var(--bg); margin-left:-4px;
+}
+.mini-av:first-child { margin-left:0; }
+.rc-stats { display:flex; gap:8px; font-size:11px; color:var(--muted); font-weight:600; margin-left:auto; }
+.rc-lang-tag { font-size:10px; color:var(--muted2); background:var(--card2); padding:2px 8px; border-radius:20px; }
+.empty-lobby { text-align:center; color:var(--muted); padding:60px 20px; font-size:14px; line-height:1.8; }
+
+/* ══ BOTTOM NAV ══ */
+#bottomNav {
+  height:var(--nav-h); background:rgba(10,10,18,.98);
+  border-top:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-around;
+  padding-bottom:env(safe-area-inset-bottom, 0px);
+  flex-shrink:0; z-index:100; position:relative;
+}
+.nav-btn {
+  flex:1; display:flex; flex-direction:column; align-items:center;
+  gap:3px; padding:8px 0; cursor:pointer;
+  color:var(--muted); font-size:10px; font-weight:700;
+  transition:color .2s; border:none; background:none;
+}
+.nav-btn .nav-icon { font-size:22px; line-height:1; }
+.nav-btn.active { color:var(--text); }
+.nav-btn.active .nav-icon { filter:drop-shadow(0 0 6px var(--accent)); }
+.nav-fab-wrap { flex:1; display:flex; justify-content:center; }
+#fabBtn {
+  width:50px; height:50px; border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--pink));
+  border:none; cursor:pointer; font-size:24px;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 4px 16px rgba(124,77,255,.4); transition:transform .15s, box-shadow .15s;
+}
+#fabBtn:active { transform:scale(.92); }
+
+/* ══ ROOM VIEW ══ */
+#roomView { flex:1; display:none; flex-direction:column; overflow:hidden; }
+
+.rv-header {
+  display:flex; align-items:center; gap:10px; padding:10px 14px;
+  border-bottom:1px solid var(--border); flex-shrink:0; background:var(--card);
+}
+.rv-back {
+  width:32px; height:32px; border-radius:50%; border:1px solid var(--border);
+  display:flex; align-items:center; justify-content:center;
+  background:var(--card2); cursor:pointer; font-size:15px; flex-shrink:0;
+}
+.rv-info { flex:1; min-width:0; }
+.rv-title-row { display:flex; align-items:center; gap:6px; margin-bottom:2px; }
+.rv-genre-badge {
+  display:flex; align-items:center; gap:4px;
+  font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px;
+  background:rgba(124,77,255,.15); color:var(--accent);
+}
+.rv-room-name { font-family:var(--ffd); font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rv-member-count {
+  font-size:10px; color:var(--muted); background:var(--card2);
+  padding:2px 8px; border-radius:20px; border:1px solid var(--border); flex-shrink:0;
+}
+.rv-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+#hostControls { display:none; align-items:center; gap:6px; }
+
+/* ══ ROOM BG ══ */
+#rvRoomBg {
+  height:60px; display:flex; align-items:center; justify-content:center;
+  position:relative; overflow:hidden; flex-shrink:0;
+}
+#rvRoomBg::after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(to bottom, transparent 40%, var(--bg));
+}
+.rv-bg-emoji { font-size:40px; filter:blur(1px); opacity:.4; }
+
+/* ══ MIC SLOTS AREA ══ */
+.slots-area {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  padding: 10px 12px 12px;
+}
+
+.slots-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.slots-title {
+  font-size: 10px; font-weight: 800; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.slots-live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--pink); box-shadow: 0 0 6px var(--pink);
+  animation: blink .8s infinite;
+}
+#slotInfo {
+  font-size: 10px; font-weight: 700; color: var(--accent);
+  background: rgba(124,77,255,.1); padding: 2px 8px; border-radius: 20px;
+}
+
+/* 5 kolom x 2 baris = 10 slot */
+#micSlotsGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.mic-slot {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer; position: relative; padding: 6px 2px;
+  border-radius: 10px; transition: background .15s;
+}
+.mic-slot.empty:hover { background: rgba(124,77,255,.08); }
+.mic-slot.empty:active { background: rgba(124,77,255,.15); }
+.mic-slot.occupied { cursor: default; }
+
+.slot-av {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; font-weight: 800; color: #fff;
+  position: relative; border: 2px solid transparent;
+  transition: border-color .2s;
+}
+.mic-slot.speaking .slot-av,
+.mic-slot.me .slot-av { border-color: var(--green); }
+.mic-slot.me.speaking .slot-av {
+  box-shadow: 0 0 14px rgba(6,214,160,.5);
+  animation: pulse-glow 1s ease infinite;
+}
+
+.empty-av {
+  background: var(--card2) !important;
+  border: 2px dashed var(--muted2) !important;
+}
+.slot-mic-icon { font-size: 18px; opacity: .5; }
+
+.slot-ring {
+  position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--green); opacity: .5;
+  animation: pulse-ring 1.2s ease infinite;
+}
+.slot-name {
+  font-size: 9px; font-weight: 700; text-align: center;
+  max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  line-height: 1.2;
+}
+.slot-flag { font-size: 9px; }
+.slot-me {
+  font-size: 8px; color: var(--accent);
+  background: rgba(124,77,255,.15); padding: 1px 3px; border-radius: 3px;
+  display: inline-block;
+}
+.slot-live-dot {
+  position: absolute; top: 3px; right: 3px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--pink); box-shadow: 0 0 6px var(--pink);
+  animation: blink .6s infinite;
+}
+.slot-kick {
+  position: absolute; top: 0; right: 0;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--pink); border: none; color: #fff;
+  font-size: 8px; cursor: pointer; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ══ MIC CONTROL BAR ══ */
+.mic-control-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--card); border-bottom: 1px solid var(--border);
+  flex-shrink: 0; gap: 10px;
+}
+.mic-left { display: flex; align-items: center; gap: 10px; flex: 1; }
+
+.waveform {
+  display:flex; align-items:center; gap:3px; height:30px;
+  opacity:.3; transition:opacity .3s;
+}
+.waveform.active { opacity:1; }
+.wb {
+  width:3px; min-height:4px; border-radius:2px;
+  background:var(--accent); transform:scaleY(.12);
+  transition:transform .08s linear, opacity .08s linear;
+  transform-origin:center;
+}
+
+#micBtn {
+  width:48px; height:48px; border-radius:50%;
+  background:var(--card2); border:2px solid var(--border);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  transition:all .18s; color:var(--text); font-family:var(--ffd);
+  font-weight:700; font-size:10px; flex-shrink:0;
+}
+#micBtn.on-air {
+  background:var(--pink); border-color:var(--pink); color:#fff;
+  box-shadow:0 0 20px rgba(255,60,142,.4);
+  animation:pulse-mic .8s ease infinite;
+}
+.mic-live-dot { width:6px; height:6px; border-radius:50%; background:#fff; animation:blink .6s infinite; }
+#micLabel { font-size:8px; color:var(--muted); font-weight:700; letter-spacing:1px; }
+
+#leaveSlotBtn {
+  padding: 6px 12px; border-radius: 20px;
+  background: rgba(255,60,142,.1); border: 1px solid rgba(255,60,142,.2);
+  color: var(--pink); font-size: 11px; font-weight: 700;
+  cursor: pointer; font-family: var(--ff); white-space: nowrap;
+  flex-shrink: 0;
+}
+#leaveSlotBtn:active { transform: scale(.95); }
+
+/* ══ AUDIENCE BOTTOM AREA ══ */
+.audience-area {
+  flex: 1; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--bg);
+}
+
+.aud-area-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px 6px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.aud-area-title {
+  font-size: 10px; font-weight: 800; color: var(--muted);
+  letter-spacing: 1.2px; text-transform: uppercase;
+}
+.aud-area-count {
+  font-size: 10px; color: var(--muted2); font-weight: 700;
+}
+
+/* Chat panel stays the same height */
+.chat-panel {
+  display:flex; flex-direction:column; overflow:hidden;
+  border-top:1px solid var(--border); flex: 1;
+}
+.chat-hdr {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:6px 14px; border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.chat-title { font-size:11px; font-weight:800; color:var(--muted); letter-spacing:1px; text-transform:uppercase; }
+.reactions-row {
+  display:flex; gap:6px; padding:5px 14px;
+  overflow-x:auto; flex-shrink:0;
+}
+.reactions-row::-webkit-scrollbar { display:none; }
+.react-btn {
+  border:none; background:var(--card2); border-radius:20px;
+  padding:3px 9px; font-size:15px; cursor:pointer; transition:transform .1s; flex-shrink:0;
+}
+.react-btn:active { transform:scale(.85); }
+.chat-msgs { flex:1; overflow-y:auto; padding:6px 14px; }
+.chat-msgs::-webkit-scrollbar { width:2px; }
+.chat-msgs::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+.msg-row { display:flex; gap:8px; margin-bottom:8px; }
+.msg-av {
+  width:28px; height:28px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:800; color:#fff;
+}
+.msg-body { flex:1; min-width:0; }
+.msg-head { display:flex; align-items:center; gap:5px; margin-bottom:1px; flex-wrap:wrap; }
+.msg-name { font-size:10px; font-weight:800; }
+.msg-flag { font-size:10px; }
+.msg-time { font-size:9px; color:var(--muted); margin-left:auto; }
+.msg-text { font-size:12px; color:var(--text); line-height:1.4; }
+.sys-msg { text-align:center; color:var(--muted2); font-size:10px; margin:4px 0; font-style:italic; }
+.chat-input-row {
+  display:flex; gap:8px; padding:8px 14px;
+  border-top:1px solid var(--border); background:var(--card); flex-shrink:0;
+}
+.chat-inp {
+  flex:1; background:var(--card2); border:1px solid var(--border);
+  border-radius:20px; padding:7px 12px; color:var(--text);
+  font-family:var(--ff); font-size:13px; resize:none; outline:none;
+  max-height:80px; line-height:1.4; transition:border-color .2s;
+}
+.chat-inp:focus { border-color:var(--accent); }
+.send-btn {
+  width:36px; height:36px; border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--pink));
+  border:none; color:#fff; font-size:15px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; transition:transform .1s;
+}
+.send-btn:active { transform:scale(.9); }
+
+/* Audience sheet (slide-up) */
+.aud-sheet {
+  position:absolute; bottom:0; left:0; right:0;
+  background:var(--card); border-top:1px solid var(--border);
+  border-radius:var(--r) var(--r) 0 0; max-height:50%;
+  overflow-y:auto; z-index:50;
+  transform:translateY(100%); transition:transform .3s ease;
+}
+.aud-sheet.open { transform:translateY(0); }
+.aud-sheet-hdr {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:12px 16px; border-bottom:1px solid var(--border);
+  position:sticky; top:0; background:var(--card); z-index:1;
+}
+.aud-sheet-title { font-family:var(--ffd); font-size:13px; font-weight:700; }
+.aud-list { padding:6px 14px; }
+.aud-card {
+  display:flex; align-items:center; gap:10px;
+  padding:7px 0; border-bottom:1px solid var(--border);
+}
+.aud-card:last-child { border-bottom:none; }
+.aud-av {
+  width:34px; height:34px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; font-weight:800; color:#fff; position:relative; flex-shrink:0;
+}
+.spk-ring { position:absolute; inset:-3px; border-radius:50%; border:2px solid var(--green); animation:pulse-ring 1s infinite; }
+.aud-info { flex:1; min-width:0; }
+.aud-name { font-size:12px; font-weight:700; }
+.aud-ctry { font-size:10px; color:var(--muted); }
+.aud-icons { display:flex; align-items:center; gap:5px; }
+.me-tag { font-size:9px; color:var(--muted); background:var(--card2); padding:1px 4px; border-radius:4px; }
+.kick-btn { border:none; background:rgba(255,60,142,.15); color:var(--pink); border-radius:50%; width:22px; height:22px; cursor:pointer; font-size:9px; }
+.invite-btn { border:none; background:rgba(6,214,160,.1); color:var(--green); border-radius:20px; padding:2px 7px; cursor:pointer; font-size:10px; font-weight:700; }
+.raise-hand-btn-aud {
+  width:100%; margin:8px 0; padding:10px;
+  border-radius:var(--r-sm); border:1px dashed var(--muted2);
+  background:transparent; color:var(--muted); font-size:12px;
+  font-family:var(--ff); cursor:pointer; font-weight:700; transition:all .2s;
+}
+.raise-hand-btn-aud.raised { border-color:var(--gold); color:var(--gold); background:rgba(255,197,71,.08); }
+
+#audToggleBtn {
+  border:none; background:var(--card2); color:var(--muted);
+  padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700;
+  cursor:pointer; font-family:var(--ff); display:flex; align-items:center; gap:4px;
+}
+
+/* ══ MODALS ══ */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.7);
+  display:flex; align-items:flex-end; justify-content:center;
+  z-index:500; opacity:0; pointer-events:none; transition:opacity .25s;
+}
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal-overlay.open .modal { transform:translateY(0); }
+.modal {
+  background:var(--card); border-radius:20px 20px 0 0;
+  padding:20px 20px 40px; width:100%; max-width:480px;
+  transform:translateY(60px); transition:transform .28s ease;
+  max-height:90vh; overflow-y:auto;
+}
+.modal-drag { width:36px; height:4px; border-radius:2px; background:var(--muted2); margin:0 auto 20px; }
+.modal-title { font-family:var(--ffd); font-size:18px; font-weight:700; margin-bottom:4px; }
+.modal-sub   { font-size:13px; color:var(--muted); margin-bottom:20px; }
+.form-grp  { margin-bottom:14px; }
+.flbl { display:block; font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; margin-bottom:6px; }
+.finp, .fsel {
+  width:100%; background:var(--card2); border:1px solid var(--border);
+  border-radius:var(--r-sm); padding:11px 14px;
+  color:var(--text); font-family:var(--ff); font-size:14px;
+  outline:none; transition:border-color .2s; appearance:none;
+}
+.finp:focus, .fsel:focus { border-color:var(--accent); }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.modal-footer { display:flex; gap:10px; margin-top:20px; }
+.btn { padding:12px 20px; border-radius:var(--r-sm); border:none; font-family:var(--ff); font-size:14px; font-weight:700; cursor:pointer; transition:all .18s; flex:1; }
+.btn-primary { background:linear-gradient(135deg,var(--accent),var(--pink)); color:#fff; }
+.btn-primary:active { transform:scale(.97); }
+.btn-ghost { background:var(--card2); color:var(--muted); border:1px solid var(--border); }
+.btn-danger { background:rgba(255,60,142,.1); color:var(--pink); border:1px solid rgba(255,60,142,.2); font-size:12px; flex:unset; padding:6px 12px; }
+
+/* ══ TOAST ══ */
+.toast-box { position:fixed; bottom:90px; left:50%; transform:translateX(-50%); z-index:1000; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+.toast {
+  background:var(--card2); border:1px solid var(--border);
+  border-radius:20px; padding:8px 16px;
+  font-size:12px; font-weight:600; display:flex; align-items:center; gap:8px;
+  animation:slideUp .25s ease; white-space:nowrap;
+}
+.toast.success { border-color:rgba(6,214,160,.3); color:var(--green); }
+.toast.error   { border-color:rgba(255,60,142,.3); color:var(--pink); }
+
+/* ══ ANIMATIONS ══ */
+@keyframes blink       { 0%,100%{opacity:1} 50%{opacity:.15} }
+@keyframes pulse-ring  { 0%,100%{transform:scale(1);opacity:.5} 50%{transform:scale(1.15);opacity:.1} }
+@keyframes pulse-mic   { 0%,100%{box-shadow:0 0 20px rgba(255,60,142,.4)} 50%{box-shadow:0 0 30px rgba(255,60,142,.7)} }
+@keyframes pulse-glow  { 0%,100%{box-shadow:0 0 14px rgba(6,214,160,.4)} 50%{box-shadow:0 0 22px rgba(6,214,160,.8)} }
+@keyframes floatUp     { 0%{transform:translateY(0);opacity:1} 100%{transform:translateY(-80px);opacity:0} }
+@keyframes slideUp     { from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1} }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<header class="app-header">
+  <div class="header-logo">
+    <span class="logo-dot"></span>
+    <span><span class="logo-g">GLOBAL</span> MIC</span>
+  </div>
+  <div class="header-right">
+    <div class="online-chip">🌍 <span id="globalOnline">0</span></div>
+    <div class="profile-av-btn" id="profileAvatar" style="background:#7c4dff">?</div>
+    <div style="font-size:11px;color:var(--muted);max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="profileName">Tamu</div>
+  </div>
+</header>
+
+<!-- ══ LOBBY VIEW ══ -->
+<div id="lobbyView" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+  <div class="feature-cards">
+    <div class="fc fc-vibe" onclick="toast('Segera hadir!','info','⭐')">
+      <div>
+        <div class="fc-title">Vibe Match</div>
+        <div class="fc-sub">Cocok dengan semua</div>
+      </div>
+      <div class="fc-stat"><span class="dot" style="color:#fff"></span> <span id="statPerformers">0</span> sedang tampil</div>
+      <div class="fc-icon">💬</div>
+    </div>
+    <div class="fc fc-suara" onclick="toast('Segera hadir!','info','🎵')">
+      <div>
+        <div class="fc-title">Cocok Suara</div>
+        <div class="fc-sub">Match via suara</div>
+      </div>
+      <div class="fc-stat"><span class="dot" style="color:#fff"></span> <span id="statCountries">0</span> negara</div>
+      <div class="fc-icon">📞</div>
+    </div>
+    <div class="fc fc-pesta" onclick="document.getElementById('lobbyScroll').scrollIntoView({behavior:'smooth'})">
+      <div class="fc-icon">🎤</div>
+      <div class="fc-pesta-info">
+        <div class="fc-title">Pesta Chat — Open Mic</div>
+        <div class="fc-sub"><span id="statRooms">0</span> room live · maks 30 orang/room</div>
+      </div>
+    </div>
+  </div>
+  <div class="tab-bar">
+    <div class="tab-btn active" id="tabPengguna">Pengguna</div>
+    <div class="tab-btn" id="tabPesta">
+      Pesta
+      <span class="tab-live-count" id="pestaCount">0</span>
+    </div>
+  </div>
+  <div class="lobby-scroll" id="lobbyScroll">
+    <div id="lobbyGrid">
+      <div class="empty-lobby">
+        <div style="font-size:48px;margin-bottom:12px">🔌</div>
+        <div>Menghubungkan ke Firebase…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ROOM VIEW ══ -->
+<div id="roomView" style="display:none;flex-direction:column;flex:1;overflow:hidden;position:relative">
+
+  <!-- Header -->
+  <div class="rv-header">
+    <div class="rv-back" id="leaveRoomBtn">←</div>
+    <div class="rv-info">
+      <div class="rv-title-row">
+        <span class="rv-genre-badge"><span id="rvGenreEmoji">🎵</span> <span id="rvGenreName">music</span></span>
+      </div>
+      <div class="rv-room-name" id="rvName">Room</div>
+    </div>
+    <div class="rv-member-count" id="roomMemberCount">0/30</div>
+    <div class="rv-actions">
+      <div id="hostControls">
+        <button class="btn btn-danger" id="closeRoomBtn">🔒 Tutup</button>
+      </div>
+      <button id="audToggleBtn" onclick="toggleAudSheet()">👥 <span id="audienceCount">0</span></button>
+    </div>
+  </div>
+
+  <!-- Room bg -->
+  <div id="rvRoomBg">
+    <span class="rv-bg-emoji" id="rvBgEmoji">🎵</span>
+  </div>
+
+  <!-- ══ 10 MIC SLOTS ══ -->
+  <div class="slots-area">
+    <div class="slots-header">
+      <div class="slots-title">
+        <span class="slots-live-dot"></span>
+        🎤 SLOT MIC — tap slot kosong untuk naik stage
+      </div>
+      <div id="slotInfo">0/10 on mic</div>
+    </div>
+    <div id="micSlotsGrid"></div>
+  </div>
+
+  <!-- Mic control -->
+  <div class="mic-control-bar">
+    <div class="mic-left">
+      <div class="waveform" id="waveform">
+        <div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div>
+        <div class="wb"></div><div class="wb"></div><div class="wb"></div><div class="wb"></div>
+        <div class="wb"></div><div class="wb"></div>
+      </div>
+      <button id="micBtn">🎤</button>
+      <span id="micLabel" style="font-size:8px;color:var(--muted);font-weight:700;letter-spacing:1px">TAP TO SPEAK</span>
+    </div>
+    <button id="leaveSlotBtn">📤 Turun Stage</button>
+  </div>
+
+  <!-- Chat panel -->
+  <div class="chat-panel">
+    <div class="chat-hdr">
+      <span class="chat-title">💬 Chat</span>
+      <span style="font-size:10px;color:var(--muted)" id="chatCount">0 pesan</span>
+    </div>
+    <div class="reactions-row">
+      <button class="react-btn" data-emoji="🔥">🔥</button>
+      <button class="react-btn" data-emoji="👏">👏</button>
+      <button class="react-btn" data-emoji="❤️">❤️</button>
+      <button class="react-btn" data-emoji="😂">😂</button>
+      <button class="react-btn" data-emoji="🎵">🎵</button>
+      <button class="react-btn" data-emoji="💯">💯</button>
+      <button class="react-btn" data-emoji="✨">✨</button>
+      <button class="react-btn" data-emoji="🙏">🙏</button>
+    </div>
+    <div class="chat-msgs" id="chatMessages"></div>
+    <div class="chat-input-row">
+      <textarea class="chat-inp" id="chatInput" placeholder="Katakan sesuatu…" rows="1"></textarea>
+      <button class="send-btn" id="sendBtn">↑</button>
+    </div>
+  </div>
+
+  <!-- Audience slide-up sheet -->
+  <div class="aud-sheet" id="audSheet">
+    <div class="aud-sheet-hdr">
+      <div class="aud-sheet-title">👥 Audience (<span id="audSheetCount">0</span>) — maks 20 listener</div>
+      <button onclick="toggleAudSheet()" style="border:none;background:none;color:var(--muted);font-size:20px;cursor:pointer">×</button>
+    </div>
+    <div class="aud-list" id="audienceList"></div>
+    <div style="padding:0 14px 14px">
+      <button class="raise-hand-btn-aud" id="raiseHandBtn">✋ Minta Slot Mic</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BOTTOM NAV ══ -->
+<nav id="bottomNav">
+  <button class="nav-btn active">
+    <span class="nav-icon">🏠</span>
+    Beranda
+  </button>
+  <button class="nav-btn">
+    <span class="nav-icon">🔍</span>
+    Cari
+  </button>
+  <div class="nav-fab-wrap">
+    <button id="fabBtn">+</button>
+  </div>
+  <button class="nav-btn" style="position:relative">
+    <span class="nav-icon">💬</span>
+    Pesan
+    <span style="position:absolute;top:6px;right:16px;background:var(--pink);color:#fff;font-size:9px;font-weight:800;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center">2</span>
+  </button>
+  <button class="nav-btn" onclick="openProfileModal()">
+    <span class="nav-icon">👤</span>
+    Profil
+  </button>
+</nav>
+
+<!-- ══ MODALS ══ -->
+
+<!-- CREATE ROOM -->
+<div class="modal-overlay" id="createRoomModal">
+  <div class="modal">
+    <div class="modal-drag"></div>
+    <div class="modal-title">🎤 Buat Room Baru</div>
+    <div class="modal-sub">Max 30 orang · 10 slot mic · 20 audience</div>
+    <div class="form-grp">
+      <label class="flbl">Nama Room</label>
+      <input class="finp" id="nRoomName" placeholder="cth: Midnight Jazz Lounge" maxlength="40">
+    </div>
+    <div class="form-row">
+      <div class="form-grp">
+        <label class="flbl">Kategori</label>
+        <select class="fsel" id="nRoomGenre">
+          <option value="music">🎵 Musik</option>
+          <option value="comedy">😂 Komedi</option>
+          <option value="poetry">📝 Puisi</option>
+          <option value="talk">🎙 Obrolan</option>
+          <option value="freestyle">🌀 Freestyle</option>
+        </select>
+      </div>
+      <div class="form-grp">
+        <label class="flbl">Bahasa</label>
+        <select class="fsel" id="nRoomLang">
+          <option value="Indonesian">Indonesia</option>
+          <option value="English">English</option>
+          <option value="Spanish">Spanish</option>
+          <option value="French">French</option>
+          <option value="Arabic">Arabic</option>
+          <option value="Japanese">Japanese</option>
+          <option value="Korean">Korean</option>
+          <option value="Any">Semua Bahasa</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grp">
+      <label class="flbl">Deskripsi</label>
+      <input class="finp" id="nRoomDesc" placeholder="Vibenya gimana?" maxlength="80">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelCreateRoom">Batal</button>
+      <button class="btn btn-primary" id="confirmCreateRoom">🚀 Go Live</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal">
+    <div class="modal-drag"></div>
+    <div class="modal-title">👤 Profil Kamu</div>
+    <div class="modal-sub">Perkenalkan dirimu sebelum naik stage</div>
+    <div class="form-grp">
+      <label class="flbl">Nama Panggung</label>
+      <input class="finp" id="pName" placeholder="Nama atau alias kamu" maxlength="24">
+    </div>
+    <div class="form-row">
+      <div class="form-grp">
+        <label class="flbl">Negara</label>
+        <select class="fsel" id="pCountry">
+          <option>🇮🇩 Indonesia</option><option>🇺🇸 USA</option><option>🇬🇧 UK</option>
+          <option>🇯🇵 Japan</option><option>🇰🇷 Korea</option><option>🇧🇷 Brazil</option>
+          <option>🇮🇳 India</option><option>🇦🇺 Australia</option><option>🇩🇪 Germany</option>
+          <option>🇫🇷 France</option><option>🇲🇽 Mexico</option><option>🇿🇦 South Africa</option>
+          <option>🇳🇬 Nigeria</option><option>🇨🇳 China</option><option>🇷🇺 Russia</option>
+          <option>🇪🇸 Spain</option><option>🇨🇦 Canada</option><option>🇵🇭 Philippines</option>
+          <option>🇲🇾 Malaysia</option><option>🇸🇬 Singapore</option><option>🇹🇭 Thailand</option>
+          <option>🇻🇳 Vietnam</option><option>🌍 Lainnya</option>
+        </select>
+      </div>
+      <div class="form-grp">
+        <label class="flbl">Saya adalah…</label>
+        <select class="fsel" id="pRole">
+          <option value="performer">🎤 Performer</option>
+          <option value="listener">👂 Pendengar</option>
+          <option value="host">🎙 Host</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelProfile">Lewati</button>
+      <button class="btn btn-primary" id="saveProfileBtn">Simpan & Masuk 🎉</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-box" id="toastBox"></div>
+
+<script>
+function toggleAudSheet() {
+  const sheet = document.getElementById('audSheet');
+  sheet.classList.toggle('open');
+  const count = document.getElementById('audienceCount').textContent;
+  document.getElementById('audSheetCount').textContent = count;
+}
+</script>
+</body>
+</html>
