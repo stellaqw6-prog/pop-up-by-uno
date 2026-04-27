@@ -21,13 +21,14 @@ import {
 //  ⚠️  GANTI dengan config Firebase kamu!
 // ════════════════════════════════════════════════════════
 const FIREBASE_CONFIG = {
-  apiKey:            "AIzaSyB_GANTI_DENGAN_APIKEY_ASLI_KAMU",
+  apiKey:            "AIzaSyBeKvU3E8Ma77Dzebb70K63e1hHtFPRz1w",
   authDomain:        "uno13-625b1.firebaseapp.com",
   databaseURL:       "https://uno13-625b1-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId:         "uno13-625b1",
-  storageBucket:     "uno13-625b1.appspot.com",
-  messagingSenderId: "GANTI_MESSAGING_SENDER_ID",
-  appId:             "GANTI_APP_ID"
+  storageBucket:     "uno13-625b1.firebasestorage.app",
+  messagingSenderId: "390540267600",
+  appId:             "1:390540267600:web:bf797bd2ded8d241e7c1",
+  measurementId:     "G-M4W1MMZB4J"
 };
 
 const firebaseApp = initializeApp(FIREBASE_CONFIG);
@@ -1472,6 +1473,237 @@ body { font-family:var(--ff); color:var(--text); display:flex; flex-direction:co
 @keyframes pulse-glow  { 0%,100%{box-shadow:0 0 14px rgba(6,214,160,.4)} 50%{box-shadow:0 0 22px rgba(6,214,160,.8)} }
 @keyframes floatUp     { 0%{transform:translateY(0);opacity:1} 100%{transform:translateY(-80px);opacity:0} }
 @keyframes slideUp     { from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+/* ══ PAGE HEADER ══ */
+.page-header {
+  height:var(--hdr-h); display:flex; align-items:center; justify-content:space-between;
+  padding:0 16px; background:rgba(10,10,18,.97); backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.icon-btn {
+  width:34px; height:34px; border-radius:50%; border:1px solid var(--border);
+  background:var(--card2); cursor:pointer; font-size:15px;
+  display:flex; align-items:center; justify-content:center; transition:background .15s;
+}
+.icon-btn:active { background:var(--border); }
+
+/* ══ MOMENT PAGE ══ */
+.moment-tabs {
+  display:flex; gap:4px; padding:8px 14px; border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.mtab {
+  padding:6px 14px; border-radius:20px; border:none;
+  background:var(--card2); color:var(--muted);
+  font-family:var(--ff); font-size:12px; font-weight:700; cursor:pointer; transition:all .18s;
+}
+.mtab.active { background:var(--accent); color:#fff; }
+.moment-scroll { flex:1; overflow-y:auto; padding:0 0 80px; }
+.moment-scroll::-webkit-scrollbar { display:none; }
+
+/* Moment card */
+.moment-card {
+  border-bottom:1px solid var(--border); padding:14px;
+}
+.mc-header { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.mc-av {
+  width:38px; height:38px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:15px; font-weight:800; color:#fff; cursor:pointer;
+}
+.mc-info { flex:1; min-width:0; }
+.mc-name { font-size:13px; font-weight:800; cursor:pointer; }
+.mc-name:hover { color:var(--accent); }
+.mc-time { font-size:10px; color:var(--muted); }
+.mc-more { color:var(--muted); font-size:20px; cursor:pointer; border:none; background:none; padding:0 4px; }
+.mc-text { font-size:14px; line-height:1.6; margin-bottom:10px; white-space:pre-wrap; }
+.mc-text .hashtag { color:var(--accent); }
+.mc-img { width:100%; border-radius:10px; margin-bottom:10px; max-height:320px; object-fit:cover; display:block; }
+.mc-actions { display:flex; gap:18px; }
+.mc-btn {
+  display:flex; align-items:center; gap:5px;
+  border:none; background:none; color:var(--muted); font-size:12px; font-weight:700;
+  font-family:var(--ff); cursor:pointer; padding:4px 0; transition:color .15s;
+}
+.mc-btn:hover { color:var(--text); }
+.mc-btn.liked { color:var(--pink); }
+.mc-btn .mc-icon { font-size:16px; }
+
+/* ══ PESAN PAGE ══ */
+.search-box {
+  display:flex; align-items:center; gap:8px;
+  background:var(--card2); border:1px solid var(--border);
+  border-radius:20px; padding:8px 14px;
+}
+.search-box input {
+  flex:1; background:none; border:none; outline:none;
+  color:var(--text); font-family:var(--ff); font-size:13px;
+}
+.story-row {
+  display:flex; gap:12px; padding:10px 14px;
+  overflow-x:auto; flex-shrink:0; border-bottom:1px solid var(--border);
+}
+.story-row::-webkit-scrollbar { display:none; }
+.story-item { display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; flex-shrink:0; }
+.story-av {
+  width:48px; height:48px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; font-weight:800; color:#fff;
+  border:2.5px solid var(--accent); background:var(--card2);
+}
+.story-av.new-story { border-color:var(--muted2); color:var(--muted); background:var(--card2); font-size:22px; }
+.story-av.online { border-color:var(--green); }
+.story-name { font-size:10px; color:var(--muted); max-width:52px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+.chat-list-scroll { flex:1; overflow-y:auto; }
+.chat-list-scroll::-webkit-scrollbar { display:none; }
+.chat-list-item {
+  display:flex; align-items:center; gap:12px;
+  padding:12px 16px; border-bottom:1px solid var(--border);
+  cursor:pointer; transition:background .15s;
+}
+.chat-list-item:active { background:var(--card2); }
+.cli-av {
+  width:46px; height:46px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; font-weight:800; color:#fff; position:relative;
+}
+.cli-online-dot {
+  position:absolute; bottom:1px; right:1px;
+  width:11px; height:11px; border-radius:50%; background:var(--green);
+  border:2px solid var(--bg);
+}
+.cli-body { flex:1; min-width:0; }
+.cli-name { font-size:13px; font-weight:700; margin-bottom:2px; }
+.cli-last { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cli-right { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+.cli-time { font-size:10px; color:var(--muted); }
+.cli-unread { background:var(--pink); color:#fff; font-size:9px; font-weight:800; min-width:16px; height:16px; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+
+/* DM View */
+.dm-peer-av {
+  width:36px; height:36px; border-radius:50%; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:800; color:#fff;
+}
+.dm-msgs { flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+.dm-msgs::-webkit-scrollbar { width:2px; }
+.dm-msgs::-webkit-scrollbar-thumb { background:var(--border); }
+.dm-bubble-wrap { display:flex; gap:6px; max-width:82%; }
+.dm-bubble-wrap.me { align-self:flex-end; flex-direction:row-reverse; }
+.dm-b-av { width:26px; height:26px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; color:#fff; margin-top:auto; }
+.dm-bubble {
+  padding:8px 12px; border-radius:16px; font-size:13px; line-height:1.5; max-width:100%;
+  background:var(--card2); color:var(--text); border-radius:4px 16px 16px 16px;
+}
+.dm-bubble-wrap.me .dm-bubble { background:var(--accent); color:#fff; border-radius:16px 4px 16px 16px; }
+.dm-time { font-size:9px; color:var(--muted); margin-top:2px; text-align:right; }
+.dm-sys { text-align:center; color:var(--muted2); font-size:10px; margin:6px 0; font-style:italic; }
+
+/* ══ PROFIL PAGE ══ */
+.profil-scroll { flex:1; overflow-y:auto; }
+.profil-scroll::-webkit-scrollbar { display:none; }
+.profil-cover {
+  position:relative; overflow:hidden;
+  padding-top:100px;
+  background:linear-gradient(135deg,#1a0a2e,#2e0a1a);
+}
+.profil-cover-bg {
+  position:absolute; inset:0;
+  background:linear-gradient(135deg,#1a0a2e,#2e0a1a);
+  opacity:.9;
+}
+.profil-av-wrap {
+  position:relative; margin-bottom:10px;
+}
+.profil-av {
+  width:80px; height:80px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:32px; font-weight:800; color:#fff;
+  border:3px solid rgba(255,255,255,.2);
+  background:var(--accent);
+}
+.profil-av-badge {
+  position:absolute; bottom:0; right:0;
+  width:26px; height:26px; border-radius:50%;
+  background:var(--pink); display:flex; align-items:center; justify-content:center;
+  font-size:13px; border:2px solid var(--bg);
+}
+.profil-name {
+  font-family:var(--ffd); font-size:20px; font-weight:800; letter-spacing:-.3px;
+  margin-bottom:4px; text-align:center;
+}
+.profil-id { font-size:11px; color:var(--muted); margin-bottom:8px; }
+.profil-badge-row { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:8px; }
+.profil-badge {
+  font-size:10px; font-weight:700; padding:3px 10px; border-radius:20px;
+  background:rgba(124,77,255,.15); color:var(--accent); border:1px solid rgba(124,77,255,.2);
+}
+.profil-badge.gold { background:rgba(255,197,71,.15); color:var(--gold); border-color:rgba(255,197,71,.3); }
+.profil-desc { font-size:12px; color:var(--muted); margin-bottom:6px; text-align:center; cursor:pointer; padding:0 20px; line-height:1.5; }
+.profil-country { font-size:12px; color:var(--muted); margin-bottom:16px; }
+.profil-stats {
+  display:flex; align-items:center; gap:0; margin-bottom:16px;
+  background:rgba(255,255,255,.05); border-radius:12px; padding:12px 20px;
+}
+.profil-stat { text-align:center; flex:1; }
+.ps-num { font-family:var(--ffd); font-size:18px; font-weight:800; }
+.ps-lbl { font-size:10px; color:var(--muted); margin-top:1px; }
+.ps-divider { width:1px; height:32px; background:rgba(255,255,255,.08); }
+.profil-actions { display:flex; gap:10px; margin-bottom:8px; }
+.profil-btn-edit, .profil-btn-share, .profil-btn-follow, .profil-btn-msg {
+  padding:9px 18px; border-radius:20px; font-family:var(--ff); font-size:13px; font-weight:700;
+  cursor:pointer; transition:all .15s; border:none;
+}
+.profil-btn-edit { background:rgba(255,255,255,.1); color:var(--text); }
+.profil-btn-share { background:rgba(255,255,255,.06); color:var(--muted); border:1px solid var(--border); }
+.profil-btn-follow { background:linear-gradient(135deg,var(--accent),var(--pink)); color:#fff; }
+.profil-btn-follow.following { background:rgba(255,255,255,.08); color:var(--muted); border:1px solid var(--border); }
+.profil-btn-msg { background:rgba(255,255,255,.08); color:var(--text); border:1px solid var(--border); }
+.profil-tabs {
+  display:flex; border-bottom:1px solid var(--border);
+  padding:0 14px; background:var(--bg); position:sticky; top:0; z-index:10;
+}
+.ptab {
+  flex:1; text-align:center; padding:12px 0; font-size:13px; font-weight:700;
+  color:var(--muted); border-bottom:2px solid transparent; cursor:pointer;
+  transition:all .2s; border-top:none; border-left:none; border-right:none;
+  background:none; font-family:var(--ff);
+}
+.ptab.active { color:var(--text); border-color:var(--accent); }
+.profil-moments-grid {
+  padding:4px;
+  display:grid; grid-template-columns:repeat(3,1fr); gap:2px;
+}
+.pm-thumb {
+  aspect-ratio:1; background:var(--card2); border-radius:4px; overflow:hidden;
+  cursor:pointer; position:relative;
+}
+.pm-thumb img { width:100%; height:100%; object-fit:cover; }
+.pm-thumb-text {
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+  font-size:11px; color:var(--muted); padding:8px; text-align:center; line-height:1.4;
+}
+.pm-thumb-overlay {
+  position:absolute; inset:0; background:rgba(0,0,0,.5);
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; transition:opacity .15s;
+}
+.pm-thumb:hover .pm-thumb-overlay { opacity:1; }
+.pm-overlay-likes { color:#fff; font-size:12px; font-weight:700; }
+
+/* Player search result */
+.player-result {
+  display:flex; align-items:center; gap:10px; padding:10px 0;
+  border-bottom:1px solid var(--border); cursor:pointer;
+}
+.player-result:hover { opacity:.8; }
+.player-result:last-child { border-bottom:none; }
+.pr-av { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; color:#fff; flex-shrink:0; }
+.pr-info { flex:1; }
+.pr-name { font-size:13px; font-weight:700; }
+.pr-country { font-size:11px; color:var(--muted); }
+.pr-chat-btn { background:var(--accent); color:#fff; border:none; border-radius:20px; padding:5px 12px; font-size:11px; font-weight:700; cursor:pointer; font-family:var(--ff); }
+
 </style>
 </head>
 <body>
@@ -1623,27 +1855,193 @@ body { font-family:var(--ff); color:var(--text); display:flex; flex-direction:co
 
 <!-- ══ BOTTOM NAV ══ -->
 <nav id="bottomNav">
-  <button class="nav-btn active">
+  <button class="nav-btn active" data-page="home" onclick="switchPage('home')">
     <span class="nav-icon">🏠</span>
     Beranda
   </button>
-  <button class="nav-btn">
-    <span class="nav-icon">🔍</span>
-    Cari
+  <button class="nav-btn" data-page="moment" onclick="switchPage('moment')">
+    <span class="nav-icon">✨</span>
+    Moment
   </button>
   <div class="nav-fab-wrap">
     <button id="fabBtn">+</button>
   </div>
-  <button class="nav-btn" style="position:relative">
+  <button class="nav-btn" data-page="pesan" onclick="switchPage('pesan')" style="position:relative">
     <span class="nav-icon">💬</span>
     Pesan
-    <span style="position:absolute;top:6px;right:16px;background:var(--pink);color:#fff;font-size:9px;font-weight:800;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center">2</span>
+    <span id="pesanBadge" style="position:absolute;top:6px;right:10px;background:var(--pink);color:#fff;font-size:9px;font-weight:800;min-width:16px;height:16px;border-radius:8px;display:none;align-items:center;justify-content:center;padding:0 3px">0</span>
   </button>
-  <button class="nav-btn" onclick="openProfileModal()">
-    <span class="nav-icon">👤</span>
+  <button class="nav-btn" data-page="profil" onclick="switchPage('profil')">
+    <span class="nav-icon" id="navProfilAv" style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;background:var(--accent);color:#fff;margin:0 auto">?</span>
     Profil
   </button>
 </nav>
+
+
+<!-- ══ MOMENT PAGE ══ -->
+<div id="momentView" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+  <div class="page-header">
+    <div style="font-family:var(--ffd);font-size:18px;font-weight:700">✨ Moment</div>
+    <button class="icon-btn" onclick="openPostModal()">✏️</button>
+  </div>
+  <div class="moment-tabs">
+    <button class="mtab active" onclick="filterMoment('all',this)">Untukmu</button>
+    <button class="mtab" onclick="filterMoment('following',this)">Mengikuti</button>
+    <button class="mtab" onclick="filterMoment('new',this)">Terbaru</button>
+  </div>
+  <div class="moment-scroll" id="momentFeed">
+    <div class="empty-lobby" style="padding-top:60px">
+      <div style="font-size:40px;margin-bottom:10px">✨</div>
+      <div>Belum ada moment.<br>Jadilah yang pertama posting!</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PESAN PAGE ══ -->
+<div id="pesanView" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+  <div class="page-header">
+    <div style="font-family:var(--ffd);font-size:18px;font-weight:700">💬 Pesan</div>
+    <button class="icon-btn" onclick="openNewChatSearch()">✏️</button>
+  </div>
+  <div style="padding:8px 14px;flex-shrink:0">
+    <div class="search-box">
+      <span>🔍</span>
+      <input id="chatSearchInp" placeholder="Cari nama player…" oninput="searchChats(this.value)">
+    </div>
+  </div>
+  <div class="story-row" id="storyRow">
+    <div class="story-item" onclick="openNewChatSearch()">
+      <div class="story-av new-story">＋</div>
+      <div class="story-name">Baru</div>
+    </div>
+  </div>
+  <div class="chat-list-scroll" id="chatListEl">
+    <div class="empty-lobby" style="padding-top:40px">
+      <div style="font-size:36px;margin-bottom:10px">💬</div>
+      <div>Belum ada pesan.<br>Mulai chat dengan player lain!</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DM VIEW ══ -->
+<div id="dmView" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+  <div class="rv-header">
+    <div class="rv-back" id="dmBackBtn">←</div>
+    <div class="dm-peer-av" id="dmAvatar">?</div>
+    <div style="flex:1;min-width:0;margin-left:8px">
+      <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="dmName">—</div>
+      <div style="font-size:10px;color:var(--muted)" id="dmStatus">offline</div>
+    </div>
+    <button class="icon-btn" id="dmProfilBtn">👤</button>
+  </div>
+  <div class="dm-msgs" id="dmMessages"></div>
+  <div class="chat-input-row" style="background:var(--card);flex-shrink:0">
+    <textarea class="chat-inp" id="dmInput" placeholder="Pesan…" rows="1"></textarea>
+    <button class="send-btn" id="dmSendBtn">↑</button>
+  </div>
+</div>
+
+<!-- ══ PROFIL PAGE (milik sendiri) ══ -->
+<div id="profilView" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+  <div class="page-header">
+    <div style="font-family:var(--ffd);font-size:16px;font-weight:700" id="profilHeaderName">Profil</div>
+    <button class="icon-btn" onclick="openProfileModal()">⚙️</button>
+  </div>
+  <div class="profil-scroll">
+    <div class="profil-cover">
+      <div class="profil-cover-bg" id="profilCoverBg"></div>
+      <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;padding-bottom:20px">
+        <div class="profil-av-wrap">
+          <div class="profil-av" id="profilAv">?</div>
+          <div class="profil-av-badge">🎤</div>
+        </div>
+        <div class="profil-name" id="profilName">—</div>
+        <div class="profil-id" id="profilIdText">ID: —</div>
+        <div class="profil-badge-row">
+          <span class="profil-badge gold">⭐ SVIP1</span>
+          <span class="profil-badge" id="profilRoleBadge">🎤 Performer</span>
+        </div>
+        <div class="profil-desc" id="profilDesc" onclick="editDesc()">Deskripsikan dirimu dalam satu kalimat ✏️</div>
+        <div class="profil-country" id="profilCountry">🌍 —</div>
+        <div class="profil-stats">
+          <div class="profil-stat">
+            <div class="ps-num" id="profilFollowing">0</div>
+            <div class="ps-lbl">Mengikuti</div>
+          </div>
+          <div class="ps-divider"></div>
+          <div class="profil-stat">
+            <div class="ps-num" id="profilFollowers">0</div>
+            <div class="ps-lbl">Pengikut</div>
+          </div>
+          <div class="ps-divider"></div>
+          <div class="profil-stat">
+            <div class="ps-num" id="profilVisitors">761</div>
+            <div class="ps-lbl">Pengunjung</div>
+          </div>
+        </div>
+        <div class="profil-actions">
+          <button class="profil-btn-edit" onclick="openProfileModal()">✏️ Edit Profil</button>
+          <button class="profil-btn-share" onclick="toast('Link profil disalin!','success','🔗')">🔗 Bagikan</button>
+        </div>
+      </div>
+    </div>
+    <div class="profil-tabs">
+      <button class="ptab active" data-t="moment" onclick="switchProfilTab('moment',this)">Moment</button>
+      <button class="ptab" data-t="liked" onclick="switchProfilTab('liked',this)">Disukai</button>
+    </div>
+    <div id="profilMoments" class="profil-moments-grid">
+      <div class="empty-lobby" style="padding:40px 0">
+        <div style="font-size:32px;margin-bottom:8px">📷</div>
+        <div>Belum ada moment</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ USER PROFILE VIEW (lihat profil orang lain) ══ -->
+<div id="userProfilView" style="display:none;flex-direction:column;flex:1;overflow:hidden">
+  <div class="rv-header">
+    <div class="rv-back" id="userProfilBack">←</div>
+    <div style="flex:1;font-family:var(--ffd);font-size:15px;font-weight:700" id="userProfilTitle">Profil</div>
+  </div>
+  <div class="profil-scroll">
+    <div class="profil-cover">
+      <div class="profil-cover-bg" id="userProfilCoverBg"></div>
+      <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;padding-bottom:20px">
+        <div class="profil-av-wrap">
+          <div class="profil-av" id="userProfilAv">?</div>
+        </div>
+        <div class="profil-name" id="userProfilName">—</div>
+        <div class="profil-id" id="userProfilId">ID: —</div>
+        <div class="profil-badge-row">
+          <span class="profil-badge gold">⭐ SVIP1</span>
+        </div>
+        <div class="profil-desc" id="userProfilDesc">—</div>
+        <div class="profil-country" id="userProfilCountry">🌍 —</div>
+        <div class="profil-stats">
+          <div class="profil-stat"><div class="ps-num">0</div><div class="ps-lbl">Mengikuti</div></div>
+          <div class="ps-divider"></div>
+          <div class="profil-stat"><div class="ps-num">0</div><div class="ps-lbl">Pengikut</div></div>
+          <div class="ps-divider"></div>
+          <div class="profil-stat"><div class="ps-num">0</div><div class="ps-lbl">Pengunjung</div></div>
+        </div>
+        <div class="profil-actions">
+          <button class="profil-btn-follow" id="userFollowBtn" onclick="toggleFollow()">➕ Ikuti</button>
+          <button class="profil-btn-msg" id="userMsgBtn" onclick="startDmWithCurrent()">💬 Pesan</button>
+        </div>
+      </div>
+    </div>
+    <div class="profil-tabs">
+      <button class="ptab active">Moment</button>
+    </div>
+    <div id="userProfilMoments" class="profil-moments-grid">
+      <div class="empty-lobby" style="padding:40px 0">
+        <div style="font-size:32px;margin-bottom:8px">📷</div>
+        <div>Belum ada moment</div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- ══ MODALS ══ -->
 
@@ -1733,16 +2131,600 @@ body { font-family:var(--ff); color:var(--text); display:flex; flex-direction:co
   </div>
 </div>
 
+
+<!-- POST MOMENT MODAL -->
+<div class="modal-overlay" id="postMomentModal">
+  <div class="modal">
+    <div class="modal-drag"></div>
+    <div class="modal-title">✨ Buat Moment</div>
+    <div class="modal-sub">Bagikan momenmu ke semua player</div>
+    <div class="form-grp">
+      <textarea class="finp" id="postText" placeholder="Apa yang lagi kamu rasakan? #hashtag" rows="4" style="resize:none;min-height:100px"></textarea>
+    </div>
+    <div id="postImgPreview" style="display:none;margin-bottom:12px;border-radius:10px;overflow:hidden;position:relative">
+      <img id="postImgEl" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px" src="">
+      <button onclick="clearPostImg()" style="position:absolute;top:6px;right:6px;background:rgba(0,0,0,.6);border:none;color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:12px">✕</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <label style="display:flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:6px 12px;cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)">
+        🖼 Foto <input type="file" id="postImgInput" accept="image/*" style="display:none" onchange="previewPostImg(this)">
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('postMomentModal')">Batal</button>
+      <button class="btn btn-primary" onclick="submitPost()">🚀 Posting</button>
+    </div>
+  </div>
+</div>
+
+<!-- NEW CHAT SEARCH MODAL -->
+<div class="modal-overlay" id="newChatModal">
+  <div class="modal">
+    <div class="modal-drag"></div>
+    <div class="modal-title">💬 Mulai Chat Baru</div>
+    <div class="modal-sub">Cari player berdasarkan nama</div>
+    <div class="form-grp">
+      <div class="search-box">
+        <span>🔍</span>
+        <input id="newChatSearchInp" placeholder="Ketik nama player…" oninput="searchPlayers(this.value)">
+      </div>
+    </div>
+    <div id="playerSearchResults" style="max-height:260px;overflow-y:auto;margin-top:8px">
+      <div style="text-align:center;color:var(--muted);padding:30px;font-size:13px">Mulai ketik untuk mencari</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('newChatModal')">Tutup</button>
+    </div>
+  </div>
+</div>
 <!-- TOAST -->
 <div class="toast-box" id="toastBox"></div>
 
 <script>
+// ══════════════════════════════════════════
+// AUD SHEET
+// ══════════════════════════════════════════
 function toggleAudSheet() {
   const sheet = document.getElementById('audSheet');
   sheet.classList.toggle('open');
-  const count = document.getElementById('audienceCount').textContent;
-  document.getElementById('audSheetCount').textContent = count;
+  document.getElementById('audSheetCount').textContent = document.getElementById('audienceCount').textContent;
 }
+
+// ══════════════════════════════════════════
+// PAGE NAVIGATION
+// ══════════════════════════════════════════
+let currentPage = 'home';
+let previousPage = 'home';
+
+function switchPage(page) {
+  const pages = {
+    home:       document.getElementById('lobbyView'),
+    moment:     document.getElementById('momentView'),
+    pesan:      document.getElementById('pesanView'),
+    dm:         document.getElementById('dmView'),
+    profil:     document.getElementById('profilView'),
+    userProfil: document.getElementById('userProfilView'),
+  };
+
+  // Hide all except roomView (managed separately)
+  Object.entries(pages).forEach(([k,el]) => {
+    if (el) el.style.display = 'none';
+  });
+
+  const target = pages[page];
+  if (target) target.style.display = 'flex';
+
+  // Update nav active
+  document.querySelectorAll('.nav-btn[data-page]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.page === page);
+  });
+
+  // Show/hide bottom nav
+  const hiddenPages = ['dm','userProfil'];
+  document.getElementById('bottomNav').style.display = hiddenPages.includes(page) ? 'none' : 'flex';
+
+  previousPage = currentPage;
+  currentPage = page;
+
+  // Page-specific init
+  if (page === 'moment')  initMomentPage();
+  if (page === 'pesan')   initPesanPage();
+  if (page === 'profil')  initProfilPage();
+}
+
+// ══════════════════════════════════════════
+// MOMENT PAGE
+// ══════════════════════════════════════════
+let momentFilter = 'all';
+let moments = JSON.parse(localStorage.getItem('gmic_moments') || '[]');
+
+function initMomentPage() {
+  renderMoments();
+}
+
+function filterMoment(f, btn) {
+  momentFilter = f;
+  document.querySelectorAll('.mtab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderMoments();
+}
+
+function openPostModal() {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (!prof) { toast('Buat profil dulu!', 'error', '⚠️'); return; }
+  document.getElementById('postText').value = '';
+  document.getElementById('postImgPreview').style.display = 'none';
+  document.getElementById('postImgEl').src = '';
+  openModal('postMomentModal');
+}
+
+function previewPostImg(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('postImgEl').src = e.target.result;
+    document.getElementById('postImgPreview').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPostImg() {
+  document.getElementById('postImgEl').src = '';
+  document.getElementById('postImgPreview').style.display = 'none';
+  document.getElementById('postImgInput').value = '';
+}
+
+function submitPost() {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  const text = document.getElementById('postText').value.trim();
+  const imgSrc = document.getElementById('postImgEl').src || '';
+  if (!text && !imgSrc) { toast('Tulis sesuatu dulu!', 'error', '⚠️'); return; }
+
+  const post = {
+    id: Date.now().toString(),
+    uid: prof.uid, name: prof.name, country: prof.country, color: prof.color,
+    text, img: imgSrc.startsWith('data:') ? imgSrc : '',
+    likes: 0, likedBy: [], comments: 0,
+    ts: Date.now(), timeStr: new Date().toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })
+  };
+
+  moments.unshift(post);
+  if (moments.length > 200) moments = moments.slice(0, 200);
+  localStorage.setItem('gmic_moments', JSON.stringify(moments));
+
+  closeModal('postMomentModal');
+  renderMoments();
+  toast('Moment diposting! ✨', 'success', '🎉');
+  updateProfilMoments();
+}
+
+function renderMoments() {
+  const feed = document.getElementById('momentFeed');
+  let list = [...moments];
+  if (momentFilter === 'new') list.sort((a,b) => b.ts - a.ts);
+  if (!list.length) {
+    feed.innerHTML = `<div class="empty-lobby" style="padding-top:60px"><div style="font-size:40px;margin-bottom:10px">✨</div><div>Belum ada moment.<br>Jadilah yang pertama posting!</div></div>`;
+    return;
+  }
+  feed.innerHTML = list.map(m => momentCardHTML(m)).join('');
+}
+
+function momentCardHTML(m) {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  const isLiked = prof && m.likedBy && m.likedBy.includes(prof.uid);
+  const textWithHash = (m.text||'').replace(/#(\w+)/g, '<span class="hashtag">#$1</span>');
+  return `<div class="moment-card" id="mc_${m.id}">
+    <div class="mc-header">
+      <div class="mc-av" style="background:${m.color||'#555'}" onclick="openUserProfile('${m.uid}','${escJS(m.name)}','${m.color}','${m.country||''}')">
+        ${(m.name||'?')[0].toUpperCase()}
+      </div>
+      <div class="mc-info">
+        <div class="mc-name" onclick="openUserProfile('${m.uid}','${escJS(m.name)}','${m.color}','${m.country||''}')">${escH(m.name)} <span style="font-weight:400;color:var(--muted);font-size:11px">${m.country||''}</span></div>
+        <div class="mc-time">${m.timeStr||''}</div>
+      </div>
+      <button class="mc-more">•••</button>
+    </div>
+    ${m.text ? `<div class="mc-text">${textWithHash}</div>` : ''}
+    ${m.img ? `<img class="mc-img" src="${m.img}" loading="lazy">` : ''}
+    <div class="mc-actions">
+      <button class="mc-btn${isLiked?' liked':''}" onclick="toggleLike('${m.id}')">
+        <span class="mc-icon">${isLiked?'❤️':'🤍'}</span> ${m.likes||0}
+      </button>
+      <button class="mc-btn" onclick="toast('Komentar segera hadir!','info','💬')">
+        <span class="mc-icon">💬</span> ${m.comments||0}
+      </button>
+      <button class="mc-btn" onclick="toast('Dibagikan!','success','🔗')">
+        <span class="mc-icon">🔗</span> Bagikan
+      </button>
+    </div>
+  </div>`;
+}
+
+function toggleLike(id) {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (!prof) { toast('Buat profil dulu!','error','⚠️'); return; }
+  const m = moments.find(x => x.id === id);
+  if (!m) return;
+  if (!m.likedBy) m.likedBy = [];
+  const idx = m.likedBy.indexOf(prof.uid);
+  if (idx >= 0) { m.likedBy.splice(idx, 1); m.likes = Math.max(0, (m.likes||1)-1); }
+  else          { m.likedBy.push(prof.uid); m.likes = (m.likes||0)+1; }
+  localStorage.setItem('gmic_moments', JSON.stringify(moments));
+  const card = document.getElementById('mc_'+id);
+  if (card) card.outerHTML = momentCardHTML(m);
+}
+
+function escH(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escJS(s) { return String(s||'').replace(/'/g,"\'").replace(/"/g,'\"'); }
+
+// ══════════════════════════════════════════
+// PESAN PAGE
+// ══════════════════════════════════════════
+let chats = JSON.parse(localStorage.getItem('gmic_chats') || '{}');
+// chats = { uid: { name, color, country, lastMsg, lastTs, unread, msgs:[] } }
+let currentDmUid = null;
+let currentDmName = '';
+
+function initPesanPage() {
+  renderChatList();
+  renderStoryRow();
+}
+
+function renderStoryRow() {
+  const row = document.getElementById('storyRow');
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  let html = `<div class="story-item" onclick="openNewChatSearch()">
+    <div class="story-av new-story">＋</div>
+    <div class="story-name">Baru</div>
+  </div>`;
+  Object.entries(chats).forEach(([uid, c]) => {
+    html += `<div class="story-item" onclick="openDm('${uid}','${escJS(c.name)}','${c.color||'#555'}','${c.country||''}')">
+      <div class="story-av online" style="background:${c.color||'#555'}">${(c.name||'?')[0].toUpperCase()}</div>
+      <div class="story-name">${escH(c.name.split(' ')[0])}</div>
+    </div>`;
+  });
+  row.innerHTML = html;
+}
+
+function renderChatList(filter = '') {
+  const el = document.getElementById('chatListEl');
+  const entries = Object.entries(chats).filter(([,c]) => !filter || c.name.toLowerCase().includes(filter.toLowerCase()));
+  entries.sort((a,b) => (b[1].lastTs||0) - (a[1].lastTs||0));
+  if (!entries.length) {
+    el.innerHTML = `<div class="empty-lobby" style="padding-top:40px"><div style="font-size:36px;margin-bottom:10px">💬</div><div>Belum ada pesan.<br>Mulai chat dengan player lain!</div></div>`;
+    return;
+  }
+  el.innerHTML = entries.map(([uid, c]) => `
+    <div class="chat-list-item" onclick="openDm('${uid}','${escJS(c.name)}','${c.color||'#555'}','${c.country||''}')">
+      <div class="cli-av" style="background:${c.color||'#555'}">
+        ${(c.name||'?')[0].toUpperCase()}
+        <div class="cli-online-dot"></div>
+      </div>
+      <div class="cli-body">
+        <div class="cli-name">${escH(c.name)}</div>
+        <div class="cli-last">${escH(c.lastMsg||'')}</div>
+      </div>
+      <div class="cli-right">
+        <div class="cli-time">${c.lastTs ? new Date(c.lastTs).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : ''}</div>
+        ${c.unread ? `<div class="cli-unread">${c.unread}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function searchChats(val) { renderChatList(val); }
+
+function openNewChatSearch() {
+  document.getElementById('newChatSearchInp').value = '';
+  document.getElementById('playerSearchResults').innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:13px">Mulai ketik untuk mencari</div>';
+  openModal('newChatModal');
+}
+
+function searchPlayers(val) {
+  const res = document.getElementById('playerSearchResults');
+  if (!val.trim()) { res.innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:13px">Mulai ketik untuk mencari</div>'; return; }
+  
+  // Search from moments + chats + room presence as player pool
+  const pool = {};
+  moments.forEach(m => { if (m.uid) pool[m.uid] = { uid:m.uid, name:m.name, color:m.color, country:m.country }; });
+  Object.entries(chats).forEach(([uid,c]) => { pool[uid] = { uid, name:c.name, color:c.color, country:c.country }; });
+
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  const results = Object.values(pool).filter(p => p.uid !== prof?.uid && p.name.toLowerCase().includes(val.toLowerCase()));
+
+  if (!results.length) { res.innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:13px">Player tidak ditemukan</div>'; return; }
+  res.innerHTML = results.map(p => `
+    <div class="player-result">
+      <div class="pr-av" style="background:${p.color||'#555'}">${(p.name||'?')[0].toUpperCase()}</div>
+      <div class="pr-info">
+        <div class="pr-name">${escH(p.name)}</div>
+        <div class="pr-country">${p.country||''}</div>
+      </div>
+      <button class="pr-chat-btn" onclick="closeModal('newChatModal');openDm('${p.uid}','${escJS(p.name)}','${p.color||'#555'}','${p.country||''}')">💬 Chat</button>
+    </div>
+  `).join('');
+}
+
+function openDm(uid, name, color, country) {
+  currentDmUid = uid;
+  currentDmName = name;
+
+  // Init chat entry if not exist
+  if (!chats[uid]) chats[uid] = { name, color, country, lastMsg:'', lastTs:0, unread:0, msgs:[] };
+  chats[uid].unread = 0;
+  saveChats();
+
+  // Update DM header
+  const av = document.getElementById('dmAvatar');
+  av.textContent = (name||'?')[0].toUpperCase();
+  av.style.background = color || '#555';
+  document.getElementById('dmName').textContent = name;
+  document.getElementById('dmStatus').textContent = '● online';
+
+  // Profil button
+  document.getElementById('dmProfilBtn').onclick = () => openUserProfile(uid, name, color, country);
+
+  // Back button
+  document.getElementById('dmBackBtn').onclick = () => {
+    switchPage('pesan');
+    renderChatList();
+    renderStoryRow();
+    updatePesanBadge();
+  };
+
+  renderDmMessages();
+
+  // Hide all main pages, show dmView
+  ['lobbyView','momentView','pesanView','profilView','userProfilView'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  document.getElementById('dmView').style.display = 'flex';
+  document.getElementById('bottomNav').style.display = 'none';
+  currentPage = 'dm';
+}
+
+function renderDmMessages() {
+  const box = document.getElementById('dmMessages');
+  const chat = chats[currentDmUid];
+  if (!chat || !chat.msgs || !chat.msgs.length) {
+    box.innerHTML = `<div class="dm-sys">Belum ada pesan. Sapa dulu! 👋</div>`;
+    return;
+  }
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  box.innerHTML = chat.msgs.map(m => {
+    const isMe = m.uid === prof?.uid;
+    return `<div class="dm-bubble-wrap${isMe?' me':''}">
+      ${!isMe ? `<div class="dm-b-av" style="background:${chat.color||'#555'}">${(chat.name||'?')[0].toUpperCase()}</div>` : ''}
+      <div>
+        <div class="dm-bubble">${escH(m.text)}</div>
+        <div class="dm-time">${m.time||''}</div>
+      </div>
+    </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendDm() {
+  if (!currentDmUid) return;
+  const inp = document.getElementById('dmInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (!prof) { toast('Buat profil dulu!','error','⚠️'); return; }
+  inp.value = '';
+  inp.style.height = 'auto';
+
+  if (!chats[currentDmUid]) chats[currentDmUid] = { name:currentDmName, msgs:[], unread:0 };
+  if (!chats[currentDmUid].msgs) chats[currentDmUid].msgs = [];
+
+  const msg = { uid: prof.uid, text, time: new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), ts: Date.now() };
+  chats[currentDmUid].msgs.push(msg);
+  chats[currentDmUid].lastMsg = text;
+  chats[currentDmUid].lastTs = Date.now();
+  saveChats();
+  renderDmMessages();
+
+  // Simulate reply after 1-2s
+  setTimeout(() => {
+    const replies = ['haha iya 😂','Wkwk beneran?','Iya dong 🔥','Sip sip!','Mantap 👏','Oke oke nanti ya','Yoi!','Hmmm 🤔','Setuju!'];
+    const reply = { uid: currentDmUid, text: replies[Math.floor(Math.random()*replies.length)], time: new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), ts: Date.now() };
+    chats[currentDmUid].msgs.push(reply);
+    chats[currentDmUid].lastMsg = reply.text;
+    chats[currentDmUid].lastTs = Date.now();
+    saveChats();
+    if (currentPage === 'dm' && currentDmUid) renderDmMessages();
+  }, 1000 + Math.random() * 1200);
+}
+
+function saveChats() {
+  localStorage.setItem('gmic_chats', JSON.stringify(chats));
+  updatePesanBadge();
+}
+
+function updatePesanBadge() {
+  const total = Object.values(chats).reduce((a,c) => a + (c.unread||0), 0);
+  const badge = document.getElementById('pesanBadge');
+  badge.style.display = total > 0 ? 'flex' : 'none';
+  badge.textContent = total;
+}
+
+// ══════════════════════════════════════════
+// USER PROFILE VIEW
+// ══════════════════════════════════════════
+let viewingUid = null;
+let viewingData = {};
+let isFollowing = false;
+
+function openUserProfile(uid, name, color, country) {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (uid === prof?.uid) { switchPage('profil'); return; }
+  
+  viewingUid = uid;
+  viewingData = { uid, name, color, country };
+
+  document.getElementById('userProfilTitle').textContent = name || 'Profil';
+  document.getElementById('userProfilAv').textContent = (name||'?')[0].toUpperCase();
+  document.getElementById('userProfilAv').style.background = color || '#555';
+  document.getElementById('userProfilCoverBg').style.background = `linear-gradient(135deg, ${color||'#1a0a2e'}33, #1a0a2e)`;
+  document.getElementById('userProfilName').textContent = name || '—';
+  document.getElementById('userProfilId').textContent = 'ID: ' + uid.slice(-8).toUpperCase();
+  document.getElementById('userProfilDesc').textContent = 'Player Global Mic';
+  document.getElementById('userProfilCountry').textContent = country || '🌍 —';
+
+  const follows = JSON.parse(localStorage.getItem('gmic_follows') || '{}');
+  isFollowing = !!follows[uid];
+  const followBtn = document.getElementById('userFollowBtn');
+  followBtn.textContent = isFollowing ? '✓ Mengikuti' : '➕ Ikuti';
+  followBtn.className = 'profil-btn-follow' + (isFollowing ? ' following' : '');
+
+  document.getElementById('userMsgBtn').onclick = startDmWithCurrent;
+  document.getElementById('userProfilBack').onclick = () => switchPage(previousPage === 'dm' ? 'pesan' : previousPage || 'home');
+
+  // Load moments by this user
+  const userMoments = moments.filter(m => m.uid === uid);
+  renderProfilMomentsGrid('userProfilMoments', userMoments);
+
+  // Hide all, show userProfilView
+  ['lobbyView','momentView','pesanView','profilView','dmView'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display='none';
+  });
+  document.getElementById('userProfilView').style.display = 'flex';
+  document.getElementById('bottomNav').style.display = 'none';
+  previousPage = currentPage;
+  currentPage = 'userProfil';
+}
+
+function toggleFollow() {
+  if (!viewingUid) return;
+  const follows = JSON.parse(localStorage.getItem('gmic_follows') || '{}');
+  isFollowing = !isFollowing;
+  if (isFollowing) follows[viewingUid] = true; else delete follows[viewingUid];
+  localStorage.setItem('gmic_follows', JSON.stringify(follows));
+  const btn = document.getElementById('userFollowBtn');
+  btn.textContent = isFollowing ? '✓ Mengikuti' : '➕ Ikuti';
+  btn.className = 'profil-btn-follow' + (isFollowing ? ' following' : '');
+  toast(isFollowing ? `Mengikuti ${viewingData.name}` : `Berhenti mengikuti`, isFollowing?'success':'info', isFollowing?'➕':'➖');
+}
+
+function startDmWithCurrent() {
+  if (!viewingUid) return;
+  openDm(viewingUid, viewingData.name, viewingData.color, viewingData.country);
+}
+
+// ══════════════════════════════════════════
+// PROFIL PAGE (milik sendiri)
+// ══════════════════════════════════════════
+function initProfilPage() {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (!prof) { openProfileModal(); return; }
+
+  document.getElementById('profilHeaderName').textContent = prof.name;
+  document.getElementById('navProfilAv').textContent = prof.name[0].toUpperCase();
+  document.getElementById('navProfilAv').style.background = prof.color;
+
+  document.getElementById('profilAv').textContent = prof.name[0].toUpperCase();
+  document.getElementById('profilAv').style.background = prof.color;
+  document.getElementById('profilCoverBg').style.background = `linear-gradient(135deg, ${prof.color}33, #1a0a2e)`;
+  document.getElementById('profilName').textContent = prof.name;
+  document.getElementById('profilIdText').textContent = 'ID: ' + prof.uid.slice(-8).toUpperCase();
+  document.getElementById('profilCountry').textContent = prof.country || '🌍 —';
+  document.getElementById('profilRoleBadge').textContent = prof.role === 'performer' ? '🎤 Performer' : prof.role === 'host' ? '🎙 Host' : '👂 Pendengar';
+
+  const follows = JSON.parse(localStorage.getItem('gmic_follows') || '{}');
+  document.getElementById('profilFollowing').textContent = Object.keys(follows).length;
+  document.getElementById('profilFollowers').textContent = Math.floor(Math.random() * 30 + 10);
+
+  const myMoments = moments.filter(m => m.uid === prof.uid);
+  renderProfilMomentsGrid('profilMoments', myMoments);
+}
+
+function switchProfilTab(tab, btn) {
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (!prof) return;
+  let list = tab === 'liked'
+    ? moments.filter(m => m.likedBy && m.likedBy.includes(prof.uid))
+    : moments.filter(m => m.uid === prof.uid);
+  renderProfilMomentsGrid('profilMoments', list);
+}
+
+function renderProfilMomentsGrid(elId, list) {
+  const el = document.getElementById(elId);
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-lobby" style="padding:40px 0;grid-column:1/-1"><div style="font-size:32px;margin-bottom:8px">📷</div><div>Belum ada moment</div></div>`;
+    return;
+  }
+  el.innerHTML = list.map(m => `
+    <div class="pm-thumb">
+      ${m.img ? `<img src="${m.img}" loading="lazy">` : `<div class="pm-thumb-text">${escH((m.text||'').slice(0,40))}</div>`}
+      <div class="pm-thumb-overlay"><span class="pm-overlay-likes">❤️ ${m.likes||0}</span></div>
+    </div>
+  `).join('');
+}
+
+function updateProfilMoments() {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (!prof || currentPage !== 'profil') return;
+  renderProfilMomentsGrid('profilMoments', moments.filter(m => m.uid === prof.uid));
+}
+
+function editDesc() {
+  const newDesc = prompt('Deskripsi diri kamu (maks 60 karakter):');
+  if (newDesc !== null) {
+    const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+    if (prof) {
+      prof.desc = newDesc.slice(0,60);
+      localStorage.setItem('gmic_v2_profile', JSON.stringify(prof));
+      document.getElementById('profilDesc').textContent = prof.desc || 'Deskripsikan dirimu ✏️';
+      toast('Deskripsi diperbarui!','success','✅');
+    }
+  }
+}
+
+// Wire up DM send btn
+document.getElementById('dmSendBtn').addEventListener('click', sendDm);
+document.getElementById('dmInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDm(); }
+});
+document.getElementById('dmInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 80) + 'px';
+});
+
+// Override nav btn clicks to use switchPage
+document.querySelector('[data-page="home"]')?.addEventListener('click', () => switchPage('home'));
+document.querySelector('[data-page="moment"]')?.addEventListener('click', () => switchPage('moment'));
+document.querySelector('[data-page="pesan"]')?.addEventListener('click', () => switchPage('pesan'));
+document.querySelector('[data-page="profil"]')?.addEventListener('click', () => switchPage('profil'));
+
+// Update profile nav avatar on load
+(function() {
+  const prof = JSON.parse(localStorage.getItem('gmic_v2_profile') || 'null');
+  if (prof) {
+    const av = document.getElementById('navProfilAv');
+    if (av) { av.textContent = prof.name[0].toUpperCase(); av.style.background = prof.color; }
+  }
+  updatePesanBadge();
+})();
+
+window.openUserProfile = openUserProfile;
+window.toggleFollow = toggleFollow;
+window.startDmWithCurrent = startDmWithCurrent;
+window.openDm = openDm;
+window.openPostModal = openPostModal;
+window.filterMoment = filterMoment;
+window.toggleLike = toggleLike;
+window.previewPostImg = previewPostImg;
+window.clearPostImg = clearPostImg;
+window.submitPost = submitPost;
+window.openNewChatSearch = openNewChatSearch;
+window.searchPlayers = searchPlayers;
+window.searchChats = searchChats;
+window.switchProfilTab = switchProfilTab;
+window.editDesc = editDesc;
 </script>
 </body>
 </html>
